@@ -4,7 +4,7 @@ from core.models import (
     Experience, Education, Skill, Project, Link, 
     Subscription, UserPayment, DiscountCode, SiteSettings, 
     Review, ClientReview, Showcase, SEOSettings, CustomDomain, ManualPayment,
-    PaymentTrackingEvent, ActivationEvent, NudgeLog,
+    PaymentTrackingEvent, ActivationEvent, NudgeLog, FreeEdit, ClientService,
 )
 
 # Register your models here.
@@ -32,6 +32,22 @@ admin.site.register(UserPayment)
 admin.site.register(DiscountCode)
 admin.site.register(SiteSettings)
 admin.site.register(SEOSettings)
+
+@admin.register(FreeEdit)
+class FreeEditAdmin(admin.ModelAdmin):
+    list_display = ('client', 'status', 'editor', 'video_format', 'expires_at', 'requested_at', 'created_at')
+    list_filter = ('status', 'video_format')
+    search_fields = ('client__username', 'client__email', 'editor__username', 'note')
+    raw_id_fields = ('client', 'editor', 'granted_by')
+
+
+@admin.register(ClientService)
+class ClientServiceAdmin(admin.ModelAdmin):
+    list_display = ('client', 'title', 'editor', 'amount', 'status', 'created_at', 'confirmed_at')
+    list_filter = ('status',)
+    search_fields = ('client__username', 'client__email', 'editor__username', 'title')
+    raw_id_fields = ('client', 'editor', 'logged_by')
+
 
 @admin.register(CustomDomain)
 class CustomDomainAdmin(admin.ModelAdmin):

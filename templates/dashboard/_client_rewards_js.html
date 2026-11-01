@@ -1,0 +1,42 @@
+{% comment %}Rewards motion: bars fill and points count up when they scroll into view; the membership card tilts.{% endcomment %}
+<script>
+(function () {
+  'use strict';
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fill(root) {
+    root.querySelectorAll('[data-w]').forEach(function (b) { b.style.width = b.getAttribute('data-w') + '%'; });
+    root.querySelectorAll('[data-count]').forEach(function (el) {
+      var end = parseInt(el.getAttribute('data-count'), 10) || 0;
+      if (reduced || end < 2) { el.textContent = end; return; }
+      var t0 = null;
+      function step(t) {
+        t0 = t0 || t;
+        var p = Math.min(1, (t - t0) / 1100);
+        el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3)));
+        if (p < 1) requestAnimationFrame(step);
+      }
+      el.textContent = '0';
+      requestAnimationFrame(step);
+    });
+  }
+  var blocks = document.querySelectorAll('[data-rewards]');
+  if (!('IntersectionObserver' in window)) { blocks.forEach(fill); }
+  else {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { fill(e.target); io.unobserve(e.target); } });
+    }, { threshold: 0.25 });
+    blocks.forEach(function (b) { io.observe(b); });
+  }
+  if (reduced || !window.matchMedia('(hover: hover)').matches) return;
+  document.querySelectorAll('[data-tilt]').forEach(function (card) {
+    card.addEventListener('pointermove', function (e) {
+      var r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      card.style.setProperty('--ry', ((x - 0.5) * 10).toFixed(2) + 'deg');
+      card.style.setProperty('--rx', ((0.5 - y) * 8).toFixed(2) + 'deg');
+      card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+      card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+    });
+    card.addEventListener('pointerleave', function () { card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); });
+  });
+})();
+</script>

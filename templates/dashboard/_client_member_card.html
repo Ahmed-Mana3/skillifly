@@ -1,0 +1,23 @@
+{% comment %}
+The black-and-gold Skillifly Rewards membership card (EN + AR via is_arabic_page).
+Context: rw (core.rewards.summary), href (where the card links).
+{% endcomment %}
+<a class="ch-member" href="{{ href }}" data-tilt aria-label="{% if is_arabic_page %}مكافآت سكيليفلاي: {{ rw.tier.name }}، {{ rw.points }} نقطة{% else %}Skillifly Rewards: {{ rw.tier.name }}, {{ rw.points }} points{% endif %}">
+  <div class="ch-member-top">
+    <span class="ch-member-brand">{% if is_arabic_page %}مكافآت سكيليفلاي{% else %}Skillifly Rewards{% endif %}</span>
+    <span class="ch-chipcard" aria-hidden="true"></span>
+  </div>
+  <span class="ch-member-tier">{{ rw.tier.name }}</span>
+  <div class="ch-member-row">
+    <span class="ch-member-name" dir="auto">{{ user.get_full_name|default:user.username }}</span>
+    <span class="ch-member-pts"><b data-count="{{ rw.points }}">{{ rw.points }}</b><small>{% if is_arabic_page %}نقطة{% else %}points{% endif %}</small></span>
+  </div>
+  <div class="ch-member-bar" aria-hidden="true"><span data-w="{{ rw.tier.pct }}"></span></div>
+  <p class="ch-member-next">
+    {% if rw.tier.next_name %}
+      {% if is_arabic_page %}{{ rw.tier.to_next }} نقطة للوصول إلى {{ rw.tier.next_name }}{% else %}{{ rw.tier.to_next }} points to {{ rw.tier.next_name }}{% endif %}
+    {% else %}
+      {% if is_arabic_page %}أعلى مستوى. شكرًا لثقتك.{% else %}Top tier. Thank you for your trust.{% endif %}
+    {% endif %}
+  </p>
+</a>

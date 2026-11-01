@@ -745,6 +745,103 @@ class ClientReview(models.Model):
             return (parts[0][0] + parts[1][0]).upper()
         return self.user_name[:2].upper()
 
+
+class FreeEdit(models.Model):
+    """One free edit the Skillifly team gives a client, paid for by Skillifly.
+
+    The team grants it from /manage/free-edits/; the client spends it on any
+    Skillifly editor from /client_dashboard/free-edit/ by sending a brief; the
+    team then runs the job with that editor and marks it delivered. One row is
+    one edit. Logic lives in core/client_hub.py.
+    """
+    STATUS_CHOICES = [
+        ('available', 'Available'),
+        ('requested', 'Requested'),
+        ('in_progress', 'In progress'),
+        ('delivered', 'Delivered'),
+        ('cancelled', 'Cancelled'),
+    ]
+    FORMAT_CHOICES = [
+        ('reel', 'Short / Reel'),
+        ('long', 'Long video'),
+    ]
+
+    SOURCE_CHOICES = [
+        ('gift', 'Gift from the team'),
+        ('loyalty', 'Rewards: 3rd service on us'),
+    ]
+
+    client = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='free_edits')
+    granted_by = models.ForeignKey(CustomUser, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    source = models.CharField(max_length=10, choices=SOURCE_CHOICES, default='gift',
+                              help_text="Loyalty rows are created automatically by core/rewards.py.")
+    note = models.CharField(max_length=200, blank=True, default='', help_text="Internal: why it was granted. The client never sees it.")
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default='available', db_index=True)
+    expires_at = models.DateTimeField(null=True, blank=True, help_text="Empty = never expires. Only unused edits expire.")
+
+    # Filled in when the client spends it.
+    editor = models.ForeignKey(CustomUser, null=True, blank=True, on_delete=models.SET_NULL, related_name='free_edits_assigned')
+    video_format = models.CharField(max_length=10, choices=FORMAT_CHOICES, blank=True, default='')
+    brief = models.TextField(blank=True, default='')
+    footage_url = models.URLField(max_length=500, blank=True, default='')
+    delivered_url = models.URLField(max_length=500, blank=True, default='', help_text="Link to the finished video, shown to the client.")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    requested_at = models.DateTimeField(null=True, blank=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "Free edit"
+        verbose_name_plural = "Free edits"
+
+    def __str__(self):
+        return f"Free edit for {self.client.username} ({self.status})"
+
+    @property
+    def is_expired(self):
+        from django.utils import timezone
+        return self.status == 'available' and self.expires_at is not None and self.expires_at <= timezone.now()
+
+    @property
+    def is_usable(self):
+        return self.status == 'available' and not self.is_expired
+
+
+class ClientService(models.Model):
+    """A paid service a client got from an editor: it earns Skillifly Rewards points once confirmed.
+
+    Hires happen off-platform (WhatsApp, booking links), so a row starts either as a client's
+    claim ('pending', from /client_dashboard/rewards/) or is logged straight away by the team
+    ('confirmed', from /manage/free-edits/). Rules live in core/rewards.py.
+    """
+    STATUS_CHOICES = [
+        ('pending', 'Waiting for confirmation'),
+        ('confirmed', 'Confirmed'),
+        ('rejected', 'Not confirmed'),
+    ]
+
+    client = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='services_received')
+    editor = models.ForeignKey(CustomUser, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    title = models.CharField(max_length=200, help_text="What was made, e.g. '3 reels for our coffee shop'.")
+    amount = models.PositiveIntegerField(null=True, blank=True, help_text="Price in EGP, if known.")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending', db_index=True)
+    logged_by = models.ForeignKey(CustomUser, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "Client service"
+        verbose_name_plural = "Client services"
+
+    def __str__(self):
+        return f"{self.client.username}: {self.title} ({self.status})"
+
+
 # 11. Showcase / Live Examples
 class Showcase(models.Model):
     profile = models.OneToOneField(Profile, on_delete=models.CASCADE, related_name="showcase")

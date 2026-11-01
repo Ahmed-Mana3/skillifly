@@ -1,0 +1,189 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}تعديلك المجاني — Skillifly{% endblock %}
+{% block meta_description %}استخدم التعديل المجاني الذي أهداه لك فريق سكيليفلاي مع أي محرر على المنصة.{% endblock %}
+{% block og_image %}{% static 'img/logo-arabic.png' %}{% endblock %}
+{% block twitter_image %}{% static 'img/logo-arabic.png' %}{% endblock %}
+
+{% block ambient_orbs %}{% endblock %}
+
+{% block extra_head %}
+<meta property="og:locale" content="ar_AR" />
+<meta name="robots" content="noindex, nofollow" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script defer src="{% static 'js/vendor/lucide.min.js' %}"></script>
+{% include "dashboard/_dash_system.html" %}
+{% include "dashboard/_client_hub_styles.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="dash ch mx-auto w-full max-w-6xl px-4 sm:px-6 pt-8 sm:pt-10 pb-20" dir="rtl">
+  <a href="{% url 'arabic_client_dashboard' %}" class="ch-back"><i data-lucide="arrow-left"></i> لوحة التحكم</a>
+
+  <header class="ch-head reveal" style="--d:0ms">
+    <div class="min-w-0">
+      <p class="sf-cap mb-1.5" style="color:#b45309">تعديل مجاني</p>
+      <h1>{% if free_edits_left %}تعديل واحد على حسابنا.{% else %}تعديلاتك المجانية{% endif %}</h1>
+      <p class="ch-lede">
+        {% if free_edits_left %}
+        أهداك فريق سكيليفلاي {% if free_edits_left == 1 %}تعديلًا مجانيًا{% else %}{{ free_edits_left }} تعديلات مجانية{% endif %}.
+        استخدمه مع أي محرر على سكيليفلاي: أنت تختار المحرر، ونحن نتحمّل التكلفة.{% if free_edit_expires %} استخدمه قبل <b>{{ free_edit_expires|date:"j/n/Y" }}</b>.{% endif %}
+        {% else %}
+        التعديلات المجانية هدايا من فريق سكيليفلاي. عندما تحصل على واحد، سيظهر هنا وفي لوحة التحكم.
+        {% endif %}
+      </p>
+    </div>
+  </header>
+
+  {% if free_edits_left %}
+  <div class="ch-split">
+    <form method="post" class="sf-card ch-form reveal" style="--d:60ms" novalidate>
+      {% csrf_token %}
+      {% if errors %}<div class="ch-errbox" role="alert">من فضلك صحّح الحقول المحددة بالأسفل.</div>{% endif %}
+
+      <fieldset class="ch-fs">
+        <legend><i>1</i> اختر المحرر</legend>
+        <div class="ch-pick" role="radiogroup" aria-label="المحررون">
+          {% for e in editors %}
+          <label class="ch-opt">
+            <input type="radio" name="editor" value="{{ e.username }}" {% if e.username == chosen_editor %}checked{% endif %}>
+            <span class="ch-ava ch-ava-lg" aria-hidden="true">{% if e.avatar %}<img src="{{ e.avatar }}" alt="" loading="lazy">{% else %}{{ e.initial }}{% endif %}</span>
+            <span class="ch-opt-main">
+              <b dir="auto">{{ e.name }}</b>
+              <small>{% if e.avg_rating %}<span dir="ltr">★ {{ e.avg_rating }}</span> · {{ e.rating_count }} تقييم{% else %}جديد على سكيليفلاي{% endif %}</small>
+              <a class="ch-opt-watch" href="{% url 'arabic_client_videos' %}?editor={{ e.username|urlencode }}" target="_blank" rel="noopener">شاهد أعماله ↗</a>
+            </span>
+            <span class="ch-opt-tick" aria-hidden="true"><i data-lucide="check"></i></span>
+          </label>
+          {% endfor %}
+        </div>
+        <p class="ch-or">أو</p>
+        <label class="ch-label" for="fe-handle" style="font-size:13.5px">محرر آخر على سكيليفلاي؟ اكتب اسم المستخدم الخاص به</label>
+        <div class="ch-at" dir="ltr"><span>@</span><input id="fe-handle" class="ch-input" type="text" name="editor_handle" value="{{ chosen_handle }}" placeholder="username" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <p class="ch-help">هو الجزء الذي يأتي بعد skillifly.cloud/ في رابط معرض أعماله. إن كتبته هنا فسنعتمده بدل الاختيار من القائمة.</p>
+        {% if errors.editor %}<p class="ch-err">{{ errors.editor }}</p>{% endif %}
+      </fieldset>
+
+      <fieldset class="ch-fs">
+        <legend><i>2</i> ما نوع الفيديو؟</legend>
+        <div class="ch-formats" role="radiogroup" aria-label="نوع الفيديو">
+          <label class="ch-opt">
+            <input type="radio" name="video_format" value="reel" {% if posted.video_format == 'reel' %}checked{% endif %}>
+            <span class="sf-chip tint-fuchsia" aria-hidden="true"><i data-lucide="smartphone"></i></span>
+            <span class="ch-opt-main"><b>ريلز / شورتس</b><small style="white-space:normal">فيديو طولي لريلز وتيك توك وشورتس يوتيوب</small></span>
+            <span class="ch-opt-tick" aria-hidden="true"><i data-lucide="check"></i></span>
+          </label>
+          <label class="ch-opt">
+            <input type="radio" name="video_format" value="long" {% if posted.video_format == 'long' %}checked{% endif %}>
+            <span class="sf-chip tint-blue" aria-hidden="true"><i data-lucide="monitor-play"></i></span>
+            <span class="ch-opt-main"><b>فيديو طويل</b><small style="white-space:normal">فيديو عرضي ليوتيوب والإعلانات والكورسات وغيرها</small></span>
+            <span class="ch-opt-tick" aria-hidden="true"><i data-lucide="check"></i></span>
+          </label>
+        </div>
+        {% if errors.video_format %}<p class="ch-err">{{ errors.video_format }}</p>{% endif %}
+      </fieldset>
+
+      <div class="ch-fs">
+        <label class="ch-label" for="fe-brief"><i>3</i> وصف ما تريده</label>
+        <textarea id="fe-brief" name="brief" class="ch-input{% if errors.brief %} is-bad{% endif %}" maxlength="4000" required dir="auto"
+          placeholder="عن ماذا الفيديو؟ ولمن؟ وما مدته المناسبة؟ وهل هناك فيديوهات تحب أن يشبهها؟">{{ posted.brief }}</textarea>
+        {% if errors.brief %}<p class="ch-err">{{ errors.brief }}</p>{% else %}<p class="ch-help">سطور قليلة وواضحة تكفي، فالمحرر سيعمل بناءً عليها.</p>{% endif %}
+      </div>
+
+      <div class="ch-fs">
+        <label class="ch-label" for="fe-footage"><i>4</i> رابط المواد الخام <span style="font-weight:600;color:#94a3b8">(اختياري)</span></label>
+        <input id="fe-footage" type="url" name="footage_url" class="ch-input{% if errors.footage_url %} is-bad{% endif %}" value="{{ posted.footage_url }}" placeholder="https://drive.google.com/…" dir="ltr" inputmode="url">
+        {% if errors.footage_url %}<p class="ch-err">{{ errors.footage_url }}</p>{% else %}<p class="ch-help">رابط Google Drive أو Dropbox أو WeTransfer. يمكنك إرساله لاحقًا أيضًا.</p>{% endif %}
+      </div>
+
+      <div class="ch-submit">
+        <button type="submit" class="btn-primary btn-sm"><i data-lucide="send" class="!h-4 !w-4"></i> أرسل طلبي</button>
+        <p>يراجع فريق سكيليفلاي طلبك ويؤكد التفاصيل معك ومع المحرر قبل بدء العمل.</p>
+      </div>
+    </form>
+
+    <aside class="grid gap-6 content-start">
+      <section class="sf-card reveal" style="--d:120ms" aria-labelledby="fe-how">
+        <div class="ch-card-h"><h2 id="fe-how">كيف يعمل؟</h2></div>
+        <ol class="ch-how">
+          <li><b>اختر محررًا</b>أي محرر على سكيليفلاي. شاهد فيديوهاته أولًا لتتأكد أن أسلوبه يناسبك.</li>
+          <li><b>أرسل وصف طلبك</b>اكتب ما تحتاجه وشارك المواد الخام.</li>
+          <li><b>نحن نرتّب كل شيء</b>يتواصل فريقنا مع المحرر ويبدأ العمل.</li>
+          <li><b>استلم الفيديو</b>تابع التقدم من هنا، ثم قيّم المحرر.</li>
+        </ol>
+      </section>
+      <a href="{% url 'arabic_client_videos' %}" class="sf-card sf-hover ch-goal reveal" style="--d:160ms;min-height:0">
+        <span class="sf-chip tint-violet"><i data-lucide="play"></i></span>
+        <span><b>محتار من تختار؟</b></span>
+        <small style="margin-top:0">استكشف أساليب المونتاج أولًا</small>
+      </a>
+    </aside>
+  </div>
+  {% else %}
+  <div class="sf-empty reveal" style="--d:60ms">
+    <i data-lucide="gift"></i>
+    <span>
+      {% if history %}استخدمت تعديلك المجاني. تابع طلباتك بالأسفل.{% else %}ليس لديك تعديل مجاني الآن. في الأثناء، استكشف المحررين وتواصل مع أحدهم مباشرة.{% endif %}
+      {% if expired_count %}<br>انتهت صلاحية {{ expired_count }} من التعديلات المجانية قبل استخدامها.{% endif %}
+      <a class="ch-link" href="{% url 'arabic_client_videos' %}">استكشف الفيديوهات</a>
+    </span>
+  </div>
+  {% endif %}
+
+  {% if history %}
+  <section id="requests" class="sf-card ch-sec overflow-hidden reveal" style="--d:180ms" aria-labelledby="fe-requests">
+    <div class="ch-card-h"><h2 id="fe-requests">طلباتك</h2></div>
+    {% for g in history %}
+    <div class="ch-job">
+      <div class="ch-job-top">
+        <strong>{% if g.editor %}مع {{ g.editor_name }}{% else %}تعديل مجاني{% endif %}</strong>
+        <span>{% if g.editor %}<bdi>@{{ g.editor.username }}</bdi> · {% endif %}{% if g.video_format == 'reel' %}ريلز / شورتس · {% elif g.video_format == 'long' %}فيديو طويل · {% endif %}{% if g.requested_at %}أُرسل في {{ g.requested_at|date:"j/n/Y" }}{% endif %}</span>
+        <span class="sf-pill {% if g.status == 'delivered' %}pill-active{% elif g.status == 'cancelled' %}pill-expired{% else %}pill-warn{% endif %}" style="margin-inline-start:auto">{{ g.status_ar }}</span>
+      </div>
+      {% if g.status != 'cancelled' %}
+      <ol class="ch-steps" aria-label="مراحل الطلب">
+        {% for step in g.steps %}<li class="{% if step.done %}is-done{% endif %}{% if step.current %} is-current{% endif %}">{{ step.label }}</li>{% endfor %}
+      </ol>
+      {% endif %}
+      {% if g.brief %}<p class="ch-brief" dir="auto">{{ g.brief|truncatechars:300 }}</p>{% endif %}
+      <div class="flex flex-wrap items-center gap-3 mt-3">
+        {% if g.delivered_url %}<a class="btn-primary btn-sm" href="{{ g.delivered_url }}" target="_blank" rel="noopener noreferrer"><i data-lucide="play" class="!h-4 !w-4"></i> شاهد الفيديو</a>{% endif %}
+        {% if g.status == 'delivered' and g.editor %}<a class="btn-ghost btn-sm" href="{% url 'arabic_client_review' g.editor.username %}"><i data-lucide="star" class="!h-4 !w-4"></i> قيّم {{ g.editor_name }}</a>{% endif %}
+        {% if g.status == 'requested' %}
+        <form method="post" onsubmit="return confirm('هل تريد سحب هذا الطلب؟ سيعود التعديل المجاني إلى رصيدك.');">
+          {% csrf_token %}<input type="hidden" name="action" value="withdraw"><input type="hidden" name="id" value="{{ g.id }}">
+          <button type="submit" class="btn-ghost btn-sm"><i data-lucide="undo-2" class="!h-4 !w-4"></i> اسحب الطلب</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    function ready(fn) { if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
+    ready(function () {
+      if (window.lucide) {
+        try { window.lucide.createIcons({ attrs: { 'stroke-width': 1.75 } }); } catch (e) { window.lucide.createIcons(); }
+      }
+      var picked = document.querySelector('.ch-pick input:checked');
+      if (picked) { var list = picked.closest('.ch-pick'); list.scrollTop = picked.closest('.ch-opt').offsetTop - list.offsetTop - 8; }
+      var handle = document.getElementById('fe-handle');
+      if (handle) handle.addEventListener('input', function () {
+        if (handle.value.trim()) document.querySelectorAll('.ch-pick input').forEach(function (r) { r.checked = false; });
+      });
+      document.querySelectorAll('.ch-pick input').forEach(function (r) {
+        r.addEventListener('change', function () { if (handle) handle.value = ''; });
+      });
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,133 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Skillifly Rewards — Skillifly{% endblock %}
+{% block meta_description %}Earn points on every service, climb the tiers, and get your 3rd service on us.{% endblock %}
+
+{% block ambient_orbs %}{% endblock %}
+
+{% block extra_head %}
+<meta name="robots" content="noindex, nofollow" />
+<script defer src="{% static 'js/vendor/lucide.min.js' %}"></script>
+{% include "dashboard/_dash_system.html" %}
+{% include "dashboard/_client_hub_styles.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="dash ch mx-auto w-full max-w-7xl px-4 sm:px-6 pt-8 sm:pt-10 pb-24" data-rewards>
+  <a href="{% url 'client_dashboard' %}" class="ch-back"><i data-lucide="arrow-left"></i> Dashboard</a>
+
+  <header class="ch-sec-h reveal" style="--d:0ms;margin-bottom:28px">
+    <div>
+      <p class="ch-kicker" data-n="✦">Skillifly Rewards</p>
+      <h1 style="margin:0;font-size:clamp(32px,2.6vw + 18px,52px);font-weight:800;letter-spacing:-.035em;line-height:1.05">Your projects, <em style="color:#6d28d9">rewarded.</em></h1>
+      <p class="ch-lede">Two services earn the third one free. Points also climb you from Member to Platinum and unlock badges along the way.</p>
+    </div>
+  </header>
+
+  <div class="ch-rewards reveal" style="--d:60ms">
+    {% url 'client_rewards' as rewards_href %}
+    {% include "dashboard/_client_member_card.html" with href=rewards_href %}
+    {% url 'client_free_edit' as fe_url %}{% url 'client_videos' as ex_url %}
+    {% include "dashboard/_client_punch_card.html" with free_edit_url=fe_url explore_url=ex_url show_ways=0 %}
+  </div>
+
+  <div class="ch-split ch-sec-lg" style="align-items:start">
+    <section class="sf-card overflow-hidden reveal" style="--d:100ms" aria-labelledby="earn-title">
+      <div class="ch-card-h"><h2 id="earn-title">Ways to earn</h2><span class="sf-pill pill-brand">{{ rw.points }} pts</span></div>
+      <div style="padding:0 20px 8px">
+        {% include "dashboard/_client_ways.html" %}
+      </div>
+    </section>
+
+    <section class="sf-card reveal" style="--d:140ms" aria-labelledby="claim-title" id="claim">
+      <div class="ch-card-h"><h2 id="claim-title">Finished a project?</h2></div>
+      <form method="post" class="ch-form" style="padding-top:0;gap:16px" novalidate>
+        {% csrf_token %}
+        <p class="ch-help" style="margin:0">Tell us who you worked with. We confirm with the editor, then add <b>+{{ points_per_service }} points</b>.</p>
+        {% if errors.limit %}<div class="ch-errbox" role="alert">{{ errors.limit }}</div>{% endif %}
+        <div>
+          <label class="ch-label" for="rw-editor" style="font-size:13.5px;margin-bottom:8px">Editor's username</label>
+          <div class="ch-at"><span>@</span><input id="rw-editor" class="ch-input" name="editor_handle" value="{{ posted.editor_handle }}" placeholder="username" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr"></div>
+          {% if errors.editor_handle %}<p class="ch-err">{{ errors.editor_handle }}</p>{% endif %}
+        </div>
+        <div>
+          <label class="ch-label" for="rw-title" style="font-size:13.5px;margin-bottom:8px">What did they make?</label>
+          <input id="rw-title" class="ch-input{% if errors.title %} is-bad{% endif %}" name="title" maxlength="200" value="{{ posted.title }}" placeholder="e.g. 4 reels for our new menu" dir="auto">
+          {% if errors.title %}<p class="ch-err">{{ errors.title }}</p>{% endif %}
+        </div>
+        <div>
+          <label class="ch-label" for="rw-amount" style="font-size:13.5px;margin-bottom:8px">Price in EGP <span style="font-weight:600;color:#94a3b8">(optional)</span></label>
+          <input id="rw-amount" class="ch-input{% if errors.amount %} is-bad{% endif %}" name="amount" value="{{ posted.amount }}" inputmode="numeric" placeholder="1500" dir="ltr">
+          {% if errors.amount %}<p class="ch-err">{{ errors.amount }}</p>{% endif %}
+        </div>
+        <div><button type="submit" class="btn-primary btn-sm"><i data-lucide="sparkles" class="!h-4 !w-4"></i> Claim my points</button></div>
+      </form>
+    </section>
+  </div>
+
+  <section class="ch-sec-lg reveal" style="--d:160ms" aria-labelledby="badges-title">
+    <div class="ch-sec-h"><div><h2 id="badges-title">Achievements <em>{{ rw.badges_unlocked }} of {{ rw.badges|length }}</em></h2><p>Badges unlock as you hire, review and come back.</p></div></div>
+    <div class="ch-badges">
+      {% for b in rw.badges %}
+      <div class="ch-badge{% if b.unlocked %} is-on{% endif %}">
+        <span class="ch-badge-ico"><i data-lucide="{{ b.icon }}"></i>{% if not b.unlocked %}<span class="ch-badge-lock" aria-hidden="true"><i data-lucide="lock"></i></span>{% endif %}</span>
+        <b>{{ b.name }}</b><small>{{ b.hint }}</small>
+        <span class="sr-only">{% if b.unlocked %}Unlocked{% else %}Locked{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="ch-sec-lg reveal" style="--d:180ms" aria-labelledby="tiers-title">
+    <div class="ch-sec-h"><div><h2 id="tiers-title">Tiers</h2><p>Your tier follows the points you've earned in total. It never goes down.</p></div></div>
+    <ol class="ch-ladder">
+      {% for t in rw.tier.ladder %}<li class="{% if t.key == rw.tier.key %}is-on{% endif %}"><b>{{ t.name }}</b><small>{{ t.at }}+ pts</small></li>{% endfor %}
+    </ol>
+  </section>
+
+  <section id="history" class="sf-card ch-sec-lg overflow-hidden reveal" style="--d:200ms" aria-labelledby="history-title">
+    <div class="ch-card-h"><h2 id="history-title">Points history</h2></div>
+    {% if claims %}
+    <ul class="ch-ledger">
+      {% for c in claims %}
+      <li>
+        <span class="sf-chip {% if c.status == 'pending' %}tint-amber{% else %}tint-slate{% endif %}" aria-hidden="true"><i data-lucide="{% if c.status == 'pending' %}clock-3{% else %}x{% endif %}"></i></span>
+        <span class="ch-ledger-main"><b>{% if c.status == 'pending' %}Waiting for confirmation{% else %}Not confirmed{% endif %}</b><small dir="auto">{{ c.title }}{% if c.editor %} · @{{ c.editor.username }}{% endif %}</small></span>
+        <span class="ch-ledger-pts" style="color:#94a3b8">+{{ points_per_service }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if history %}
+    <ul class="ch-ledger"{% if claims %} style="border-top:1px solid var(--line)"{% endif %}>
+      {% for h in history %}
+      <li>
+        <span class="sf-chip {% if h.kind == 'reward' %}tint-amber{% elif h.kind == 'service' %}tint-violet{% else %}tint-emerald{% endif %}" aria-hidden="true"><i data-lucide="{% if h.kind == 'reward' %}gift{% elif h.kind == 'service' %}clapperboard{% elif h.kind == 'review' %}star{% else %}bell-ring{% endif %}"></i></span>
+        <span class="ch-ledger-main"><b>{{ h.label }}</b><small dir="auto">{{ h.detail }}{% if h.detail %} · {% endif %}{{ h.at|date:"j M Y" }}</small></span>
+        <span class="ch-ledger-pts{% if h.kind == 'reward' %} is-gift{% endif %}">{% if h.points %}+{{ h.points }}{% else %}Free{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% elif not claims %}
+    <div style="padding:0 20px 20px"><div class="sf-empty"><i data-lucide="sparkles"></i> Your points will appear here. Start by watching a few editors and hiring the one you like.</div></div>
+    {% endif %}
+  </section>
+
+  <p class="ch-help" style="margin-top:20px;max-width:46rem">Points are added once the Skillifly team confirms a service with the editor. Free services don't earn points. Reviews count for up to 3 different editors.</p>
+</div>
+{% include "dashboard/_client_rewards_js.html" %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    function ready(fn) { if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
+    ready(function () {
+      if (window.lucide) {
+        try { window.lucide.createIcons({ attrs: { 'stroke-width': 1.75 } }); } catch (e) { window.lucide.createIcons(); }
+      }
+    });
+  })();
+</script>
+{% endblock %}

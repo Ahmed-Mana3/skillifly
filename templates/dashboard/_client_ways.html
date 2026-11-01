@@ -1,0 +1,11 @@
+{% comment %}Ways to earn Skillifly Rewards points. Context: rw (core.rewards.summary).{% endcomment %}
+<ul class="ch-ways">
+  {% for w in rw.ways %}
+  <li>
+    <span class="sf-chip {% if w.done %}tint-emerald{% else %}tint-violet{% endif %}" aria-hidden="true"><i data-lucide="{% if w.done %}check{% else %}{{ w.icon }}{% endif %}"></i></span>
+    <span>{{ w.label }}</span>
+    <span class="ch-pts">+{{ w.points }}</span>
+    <em>{{ w.note }}</em>
+  </li>
+  {% endfor %}
+</ul>

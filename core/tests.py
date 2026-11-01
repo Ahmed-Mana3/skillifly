@@ -535,23 +535,15 @@ class HireEditorsDirectoryTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, self.rated_card)
 
-    def test_client_dashboard_offers_exactly_two_options(self):
+    def test_client_dashboard_links_videos_editors_and_reviews(self):
         self.client.login(username='hireclient', password='pass12345')
         response = self.client.get(reverse('client_dashboard'))
-        body = response.content.decode()
-        self.assertContains(response, 'Hire a talent')
-        self.assertContains(response, 'Manage reviews')
+        self.assertContains(response, reverse('client_videos'))
         self.assertContains(response, reverse('hire_editors'))
         self.assertContains(response, reverse('client_reviews'))
-        # No editor recommendations on the dashboard — the directory is one click away
-        self.assertNotContains(response, 'Hire Editor')
-        self.assertNotContains(response, 'preview/')
-
-    def test_client_dashboard_has_no_third_option(self):
-        self.client.login(username='hireclient', password='pass12345')
-        response = self.client.get(reverse('client_dashboard'))
-        body = response.content.decode()
-        self.assertEqual(body.count('cd-option cd-option--'), 2)
+        # The shortlist names the directory's editors with their booking link
+        self.assertContains(response, 'Hire Editor')
+        self.assertContains(response, 'https://cal.example.com/hireeditor')
 
 
 class ClientDashboardRoutingTests(TestCase):
@@ -589,18 +581,19 @@ class ClientDashboardRoutingTests(TestCase):
         self.client.login(username='clientdash', password='pass12345')
         response = self.client.get(reverse('client_dashboard'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Hire a talent')
-        self.assertContains(response, 'Manage reviews')
+        self.assertContains(response, 'Top-rated editors')
+        self.assertContains(response, 'Your reviews')
+        self.assertContains(response, '1 review · you give 5.0/5 on average')
 
-    def test_arabic_client_dashboard_renders_with_warm_arabic_style(self):
+    def test_arabic_client_dashboard_renders_in_arabic(self):
         self.client.login(username='clientdash', password='pass12345')
         response = self.client.get(reverse('arabic_client_dashboard'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'مركز تحكم العميل')
-        self.assertContains(response, 'وظّف محررًا')
-        self.assertContains(response, 'أدر تقييماتك')
+        self.assertContains(response, 'لوحة العميل')
+        self.assertContains(response, 'تصفّح المحررين')
+        self.assertContains(response, 'اطلب خدمة')
         self.assertContains(response, 'dir="rtl"')
-        self.assertContains(response, 'إجمالي التقييمات')
+        self.assertContains(response, 'تقييماتك')
 
     def test_arabic_client_dashboard_blocks_editors(self):
         self.client.login(username='editorx', password='pass12345')

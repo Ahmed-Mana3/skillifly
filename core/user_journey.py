@@ -37,7 +37,7 @@ from core import activity_report as ar
 from core.launch import STEPS as LAUNCH_STEPS, XP
 from core.models import (
     ActivationEvent, AffiliateProfile, AgentConversation, AgentMessage, AnalyticsEvent, AnalyticsVisit,
-    ClientReview, CustomDomain, CustomUser, DiscountCode, HeardAboutResponse, ManualPayment, NudgeLog,
+    ClientReview, ClientService, CustomDomain, CustomUser, DiscountCode, FreeEdit, HeardAboutResponse, ManualPayment, NudgeLog,
     PaymentTrackingEvent, PersonalInfo, Profile, Project, ProjectCategory, Review, SchoolStudent,
     SchoolVideoRating, Skill, UserAccount, UserPayment, Video,
 )
@@ -200,6 +200,8 @@ def _activation_row(e):
                    f'{p.get("done", 0)} of {len(LAUNCH_STEPS)} steps done', tone='warn')
     if n == 'launch_finished':
         return _ev(at, 'portfolio', 'Finished setup (100 XP)', tone='good')
+    if n == 'service_request_interest':
+        return _ev(at, 'account', 'Asked to hear when "Request a service" launches', tone='good')
     return _ev(at, 'portfolio', n.replace('_', ' ').capitalize(), minor=True)
 
 
@@ -375,6 +377,29 @@ def _ai_rows(user):
                             'Rated an AI reply helpful' if m.user_rating == 'up' else 'Rated an AI reply unhelpful',
                             f'“{_short(m.text, 100)}”', tone='good' if m.user_rating == 'up' else 'bad'))
     return rows, len(convs), ratings
+
+
+def _free_edit_rows(user):
+    """Free edits the team granted this client, and what the client did with them."""
+    rows = []
+    for g in FreeEdit.objects.filter(client=user).select_related('editor'):
+        rows.append(_ev(g.created_at, 'account', 'Was given a free edit by the team', _short(g.note, 80), tone='good'))
+        if g.requested_at:
+            who = f'@{g.editor.username}' if g.editor else 'an editor'
+            rows.append(_ev(g.requested_at, 'account', f'Asked to use their free edit with {who}', f'“{_short(g.brief)}”'))
+        if g.delivered_at:
+            rows.append(_ev(g.delivered_at, 'account', 'Free edit delivered', tone='good'))
+        if g.cancelled_at and g.status == 'cancelled':
+            rows.append(_ev(g.cancelled_at, 'account', 'Free edit cancelled', tone='bad'))
+    for s in ClientService.objects.filter(client=user).select_related('editor'):
+        who = f' with @{s.editor.username}' if s.editor else ''
+        if s.status == 'confirmed':
+            rows.append(_ev(s.confirmed_at or s.created_at, 'account', f'Service completed{who} (+rewards points)',
+                            _short(s.title, 80), tone='good'))
+        else:
+            rows.append(_ev(s.created_at, 'account', f'Claimed rewards points for a service{who}',
+                            f'{_short(s.title, 80)} · {s.get_status_display()}', tone='bad' if s.status == 'rejected' else ''))
+    return rows
 
 
 def _email_rows(user):
@@ -705,6 +730,7 @@ def build_journey(user, now=None):
     payment_rows, tracking, payments, receipts = _payment_rows(user, now)
     ai_rows, chats, ratings = _ai_rows(user)
     raw = (account_rows + portfolio_rows + payment_rows + ai_rows + _email_rows(user) + _traction_rows(user)
+           + _free_edit_rows(user)
            + [r for r in map(_activation_row, activation) if r])
     for e in raw:
         e['day'] = _day(e['at'])

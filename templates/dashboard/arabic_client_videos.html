@@ -1,0 +1,117 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}استكشف أساليب المونتاج — Skillifly{% endblock %}
+{% block meta_description %}شاهد فيديوهات حقيقية لمحرري سكيليفلاي، وصفِّها حسب النوع وأسلوب المونتاج، ووظّف صاحب الأسلوب الذي يعجبك.{% endblock %}
+{% block og_image %}{% static 'img/logo-arabic.png' %}{% endblock %}
+{% block twitter_image %}{% static 'img/logo-arabic.png' %}{% endblock %}
+
+{% block ambient_orbs %}{% endblock %}
+
+{% block extra_head %}
+<meta property="og:locale" content="ar_AR" />
+<meta name="robots" content="noindex, nofollow" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script defer src="{% static 'js/vendor/lucide.min.js' %}"></script>
+{% include "dashboard/_dash_system.html" %}
+{% include "dashboard/_client_hub_styles.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="dash ch mx-auto w-full max-w-7xl px-4 sm:px-6 pt-8 sm:pt-10 pb-20" dir="rtl">
+  <a href="{% url 'arabic_client_dashboard' %}" class="ch-back"><i data-lucide="arrow-left"></i> لوحة التحكم</a>
+
+  <header class="ch-head reveal" style="--d:0ms">
+    <div class="min-w-0">
+      <p class="sf-cap mb-1.5 !text-violet-600">استكشف أساليب المونتاج</p>
+      <h1>شاهد العمل، ثم وظّف الأسلوب.</h1>
+      <p class="ch-lede">{{ videos_count }} فيديو من {{ editors_count }} محرر على سكيليفلاي. صفِّ حسب نوع الفيديو الذي تحتاجه، واضغط على أي فيديو لمشاهدته، ثم تواصل مع المحرر الذي يناسبك أسلوبه.</p>
+    </div>
+    <div class="ch-head-cta">
+      <a href="{% url 'arabic_hire_editors' %}" class="btn-ghost btn-sm"><i data-lucide="layout-grid" class="!h-4 !w-4"></i> تصفّح المحررين</a>
+    </div>
+  </header>
+
+  {% if free_edits_left %}
+  <div class="ch-gift-slim">
+    <i data-lucide="gift"></i>
+    <span>{% if free_edits_left == 1 %}لديك تعديل مجاني{% else %}لديك {{ free_edits_left }} تعديلات مجانية{% endif %}. وجدت أسلوبًا يعجبك؟ استخدمه مع صاحبه.</span>
+    <a href="{% url 'arabic_client_free_edit' %}">استخدم تعديلي المجاني</a>
+  </div>
+  {% endif %}
+
+  <nav class="ch-filters" aria-label="تصفية الفيديوهات">
+    <div class="ch-seg" role="list">
+      {% for t in format_tabs %}
+      <a role="listitem" href="{{ t.href }}" class="{% if t.on %}is-on{% endif %}" {% if t.on %}aria-current="true"{% endif %}>
+        {% if t.key == 'reel' %}<i data-lucide="smartphone"></i> ريلز وشورتس{% elif t.key == 'long' %}<i data-lucide="monitor-play"></i> فيديوهات طويلة{% else %}<i data-lucide="film"></i> كل الأنواع{% endif %}
+        <em>{{ t.count }}</em>
+      </a>
+      {% endfor %}
+    </div>
+    <div class="ch-chips" role="list" aria-label="أسلوب المونتاج">
+      {% for c in style_chips %}
+      <a role="listitem" href="{{ c.href }}" class="ch-chip{% if c.on %} is-on{% endif %}" {% if c.on %}aria-current="true"{% endif %}>
+        <i data-lucide="{{ c.icon }}"></i> {% if c.key %}{{ c.label }}{% else %}كل الأساليب{% endif %} <em>{{ c.count }}</em>
+      </a>
+      {% endfor %}
+    </div>
+  </nav>
+
+  {% if editor_card %}
+  <div class="sf-card ch-editor-bar">
+    <span class="ch-ava ch-ava-lg" aria-hidden="true">{% if editor_card.avatar %}<img src="{{ editor_card.avatar }}" alt="">{% else %}{{ editor_card.initial }}{% endif %}</span>
+    <div class="ch-ed-main">
+      <span class="sf-cap">نعرض فقط فيديوهات</span>
+      <span class="ch-ed-name" dir="auto">{{ editor_card.name }}</span>
+    </div>
+    <div class="ch-ed-act">
+      <a class="btn-ghost btn-sm" href="{{ editor_card.portfolio_url }}">معرض أعماله</a>
+      {% if editor_card.booking_url %}<a class="btn-primary btn-sm" href="{{ editor_card.booking_url }}" target="_blank" rel="noopener noreferrer">تواصل</a>{% endif %}
+      <a class="btn-icon" href="{{ clear_editor_href }}" aria-label="اعرض كل المحررين" title="اعرض كل المحررين"><i data-lucide="x"></i></a>
+    </div>
+  </div>
+  {% endif %}
+
+  <p class="ch-count" aria-live="polite"><b>{{ shown_count }}</b> فيديو{% if f_style_label %} · {{ f_style_label }}{% endif %}</p>
+
+  {% if videos %}
+  <div class="ch-vgrid{% if f_format == 'reel' %} ch-vgrid--reels{% endif %}">
+    {% for v in videos %}
+      {% include "dashboard/_client_video_card.html" with reel_label="ريلز" long_label="فيديو طويل" play_label="تشغيل" %}
+    {% endfor %}
+  </div>
+  {% if page.has_other_pages %}
+  <nav class="ch-pager" aria-label="الصفحات">
+    {% if prev_href %}<a class="btn-ghost btn-sm" href="{{ prev_href }}"><i data-lucide="arrow-right" class="!h-4 !w-4"></i> السابق</a>{% endif %}
+    <span>صفحة {{ page.number }} من {{ page.paginator.num_pages }}</span>
+    {% if next_href %}<a class="btn-primary btn-sm" href="{{ next_href }}">التالي <i data-lucide="arrow-left" class="!h-4 !w-4"></i></a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="sf-empty">
+    <i data-lucide="search-x"></i>
+    <span>لا توجد فيديوهات تطابق هذه الاختيارات بعد. <a class="ch-link" href="{{ clear_all_href }}">اعرض كل الفيديوهات</a></span>
+  </div>
+  {% endif %}
+</div>
+
+{% include "dashboard/_client_player.html" with close_label="إغلاق" hire_label="تواصل مع هذا المحرر" portfolio_label="معرض أعماله" free_edit_label="استخدم تعديلي المجاني معه" more_label="المزيد من أعماله" watch_label="افتح الفيديو الأصلي" reviews_word="تقييم" review_word_one="تقييم" no_rating_label="جديد على سكيليفلاي، بلا تقييمات بعد" reel_label="ريلز" long_label="فيديو طويل" %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    function ready(fn) { if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
+    ready(function () {
+      if (window.lucide) {
+        try { window.lucide.createIcons({ attrs: { 'stroke-width': 1.75 } }); } catch (e) { window.lucide.createIcons(); }
+      }
+      var on = document.querySelector('.ch-chip.is-on');
+      if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+    });
+  })();
+</script>
+{% endblock %}

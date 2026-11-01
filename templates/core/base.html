@@ -514,6 +514,8 @@
         {% if is_arabic_page %}
         {% if nav_is_client %}
         <a href="{{ MAIN_SITE_URL }}{% url 'arabic_client_dashboard' %}" class="nav-link">لوحة التحكم</a>
+        <a href="{{ MAIN_SITE_URL }}{% url 'arabic_client_videos' %}" class="nav-link">استكشف الفيديوهات</a>
+        <a href="{{ MAIN_SITE_URL }}{% url 'arabic_client_rewards' %}" class="nav-link">المكافآت</a>
         <a href="{{ MAIN_SITE_URL }}{% url 'arabic_hire_editors' %}" class="nav-link">توظيف محرر</a>
         <a href="{{ MAIN_SITE_URL }}{% url 'arabic_client_reviews' %}" class="nav-link">تقييماتي</a>
         {% else %}
@@ -525,6 +527,8 @@
         {% else %}
         {% if nav_is_client %}
         <a href="{{ MAIN_SITE_URL }}{% url 'client_dashboard' %}" class="nav-link">Dashboard</a>
+        <a href="{{ MAIN_SITE_URL }}{% url 'client_videos' %}" class="nav-link">Explore Videos</a>
+        <a href="{{ MAIN_SITE_URL }}{% url 'client_rewards' %}" class="nav-link">Rewards</a>
         <a href="{{ MAIN_SITE_URL }}{% url 'hire_editors' %}" class="nav-link">Hire an Editor</a>
         <a href="{{ MAIN_SITE_URL }}{% url 'client_reviews' %}" class="nav-link">My Reviews</a>
         {% else %}
@@ -585,6 +589,8 @@
         {% if is_arabic_page %}
         {% if nav_is_client %}
         <a href="{{ MAIN_SITE_URL }}{% url 'arabic_client_dashboard' %}" class="block nav-link py-2">لوحة التحكم</a>
+        <a href="{{ MAIN_SITE_URL }}{% url 'arabic_client_videos' %}" class="block nav-link py-2">استكشف الفيديوهات</a>
+        <a href="{{ MAIN_SITE_URL }}{% url 'arabic_client_rewards' %}" class="block nav-link py-2">المكافآت</a>
         <a href="{{ MAIN_SITE_URL }}{% url 'arabic_hire_editors' %}" class="block nav-link py-2">توظيف محرر</a>
         <a href="{{ MAIN_SITE_URL }}{% url 'arabic_client_reviews' %}" class="block nav-link py-2">تقييماتي</a>
         <a href="{{ MAIN_SITE_URL }}{% url 'arabic_profile' %}" class="block nav-link py-2">الملف الشخصي</a>
@@ -598,6 +604,8 @@
         {% else %}
         {% if nav_is_client %}
         <a href="{{ MAIN_SITE_URL }}{% url 'client_dashboard' %}" class="block nav-link py-2">Dashboard</a>
+        <a href="{{ MAIN_SITE_URL }}{% url 'client_videos' %}" class="block nav-link py-2">Explore Videos</a>
+        <a href="{{ MAIN_SITE_URL }}{% url 'client_rewards' %}" class="block nav-link py-2">Rewards</a>
         <a href="{{ MAIN_SITE_URL }}{% url 'hire_editors' %}" class="block nav-link py-2">Hire an Editor</a>
         <a href="{{ MAIN_SITE_URL }}{% url 'client_reviews' %}" class="block nav-link py-2">My Reviews</a>
         <a href="{{ MAIN_SITE_URL }}{% url 'profile' %}" class="block nav-link py-2">Profile</a>

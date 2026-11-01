@@ -470,4 +470,5 @@ class ShowcaseSettingsForm(forms.ModelForm):
     def __init__(self, *args, theme_choices=None, **kwargs):
         super().__init__(*args, **kwargs)
         if theme_choices:
-            self.fields['showcase_default_theme'].choices = theme_choices
+            # A model CharField's form field has no choices of its own: give them to the Select itself.
+            self.fields['showcase_default_theme'].widget.choices = theme_choices

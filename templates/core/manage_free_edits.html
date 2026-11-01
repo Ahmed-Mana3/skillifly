@@ -1,0 +1,257 @@
+{% extends "core/base.html" %}
+
+{% block title %}Free Edits | Skillifly{% endblock %}
+{% block ambient_orbs %}{% endblock %}
+
+{% block extra_head %}
+<meta name="robots" content="noindex, nofollow" />
+{% include "core/_manage_report_styles.html" %}
+<style>
+    .fe-top { display: grid; gap: 1.25rem; margin-top: 2rem; }
+    @media (min-width: 1024px) { .fe-top { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
+    .fe-form { display: grid; gap: 1rem; }
+    .fe-row { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+    .fe-field label { display: block; font-size: .75rem; font-weight: 700; letter-spacing: .04em; color: var(--ink); margin-bottom: .375rem; }
+    .fe-field small { display: block; margin-top: .375rem; font-size: .75rem; color: var(--muted); line-height: 1.45; }
+    .fe-input { width: 100%; padding: .625rem .75rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: .875rem; color: var(--ink); }
+    .fe-input:focus { outline: none; border-color: var(--brand-mid); box-shadow: 0 0 0 4px rgba(109,40,217,.1); }
+    .fe-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: .75rem; }
+    .fe-tabs { display: flex; flex-wrap: wrap; gap: .375rem; margin-bottom: 1rem; }
+    .fe-tab { display: inline-flex; align-items: center; gap: .375rem; padding: .4375rem .8125rem; border-radius: 999px; border: 1px solid var(--line);
+              font-size: .75rem; font-weight: 700; color: var(--ink-2); text-decoration: none; background: #fff; }
+    .fe-tab b { font-variant-numeric: tabular-nums; color: var(--muted); }
+    .fe-tab.is-on { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .fe-tab.is-on b { color: var(--r4); }
+    .fe-tab.is-hot:not(.is-on) { border-color: #fcd34d; background: var(--warn-bg); color: var(--warn); }
+    .fe-brief { max-width: 26rem; }
+    .fe-brief summary { cursor: pointer; font-size: .8125rem; color: var(--ink); line-height: 1.5; }
+    .fe-brief p { margin: .5rem 0 0; font-size: .8125rem; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+    .fe-acts { display: flex; flex-wrap: wrap; gap: .375rem; justify-content: flex-end; }
+    .fe-acts form { margin: 0; }
+    .fe-deliver { display: flex; gap: .375rem; align-items: center; }
+    .fe-deliver input { width: 12rem; padding: .375rem .625rem; border: 1px solid var(--line); border-radius: 999px; font: inherit; font-size: .75rem; }
+    .pr-btn.is-danger:hover { border-color: #fca5a5; color: var(--bad); }
+    .fe-msgs { margin-top: 1.25rem; display: grid; gap: .5rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pr">
+<div class="pr-shell">
+    <a href="{% url 'manage_dashboard' %}" class="pr-back">&larr; Manage</a>
+
+    <header class="pr-in" style="margin-top:1.5rem">
+        <p class="pr-eyebrow">Client success</p>
+        <h1 class="pr-h1">Free edits <em>&amp; rewards</em></h1>
+        <p class="pr-lede">Give a client one edit on Skillifly. They choose any editor and send a brief from their dashboard;
+            you arrange the job with the editor here and mark it delivered.</p>
+        <p class="ul-hint" style="margin-top:.75rem;font-size:.8125rem"><span class="pr-pill pr-pill-brand">Coming soon</span>
+            <b class="pr-num">{{ service_waitlist }}</b> client{{ service_waitlist|pluralize }} asked to hear when “Request a service” launches.</p>
+    </header>
+
+    <section class="pr-kpis" style="margin-top:2rem" aria-label="Free edits at a glance">
+        <div class="pr-card pr-kpi pr-in">
+            <p class="pr-kpi-l">Needs action</p>
+            <div class="pr-kpi-v"><strong class="pr-num">{{ counts.requested }}</strong><span>request{{ counts.requested|pluralize }}</span></div>
+            <p class="pr-kpi-s">Clients waiting for you to contact the editor.</p>
+        </div>
+        <div class="pr-card pr-kpi pr-in">
+            <p class="pr-kpi-l">Points claims</p>
+            <div class="pr-kpi-v"><strong class="pr-num">{{ pending_claims|length }}</strong><span>to confirm</span></div>
+            <p class="pr-kpi-s">Clients saying they finished a service.</p>
+        </div>
+        <div class="pr-card pr-kpi pr-in">
+            <p class="pr-kpi-l">In progress</p>
+            <div class="pr-kpi-v"><strong class="pr-num">{{ counts.in_progress }}</strong></div>
+            <p class="pr-kpi-s">Being edited now.</p>
+        </div>
+        <div class="pr-card pr-kpi pr-in">
+            <p class="pr-kpi-l">Unused</p>
+            <div class="pr-kpi-v"><strong class="pr-num">{{ counts.available }}</strong></div>
+            <p class="pr-kpi-s">Granted, not spent yet (includes expired).</p>
+        </div>
+        <div class="pr-card pr-kpi pr-in">
+            <p class="pr-kpi-l">Delivered</p>
+            <div class="pr-kpi-v"><strong class="pr-num">{{ counts.delivered }}</strong></div>
+            <p class="pr-kpi-s">All time.</p>
+        </div>
+    </section>
+
+    <div class="fe-top">
+        <section class="pr-card pr-in" aria-labelledby="fe-grant-h">
+            <div class="pr-card-h"><div><h2 id="fe-grant-h">Grant a free edit</h2>
+                <p>The client sees it on their dashboard right away and can use it with any editor.</p></div></div>
+            <form method="post" class="fe-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="grant">
+                <div class="fe-field">
+                    <label for="fe-client">Client</label>
+                    <input id="fe-client" class="fe-input" name="client" list="fe-clients" value="{{ prefill_client }}" required
+                           placeholder="Username or email" autocomplete="off">
+                    <datalist id="fe-clients">{% for username, email in client_options %}<option value="{{ username }}">{{ email }}</option>{% endfor %}</datalist>
+                    <small>Client accounts only. Newest clients are suggested as you type.</small>
+                </div>
+                <div class="fe-row">
+                    <div class="fe-field">
+                        <label for="fe-count">How many</label>
+                        <select id="fe-count" class="fe-input" name="count">
+                            {% for n in "12345"|make_list %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="fe-field">
+                        <label for="fe-days">Use it within</label>
+                        <select id="fe-days" class="fe-input" name="days">
+                            <option value="">No time limit</option>
+                            <option value="30">30 days</option>
+                            <option value="60">60 days</option>
+                            <option value="90">90 days</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="fe-field">
+                    <label for="fe-note">Internal note <span style="font-weight:500;color:var(--muted)">(optional, the client never sees it)</span></label>
+                    <input id="fe-note" class="fe-input" name="note" maxlength="200" placeholder="e.g. Launch campaign winner, apology for a late delivery">
+                </div>
+                <div><button type="submit" class="pr-btn pr-btn-primary" style="padding:.625rem 1.125rem;font-size:.8125rem">Grant free edit</button></div>
+            </form>
+        </section>
+
+        <section class="pr-card pr-in" aria-labelledby="fe-how-h">
+            <div class="pr-card-h"><div><h2 id="fe-how-h">How a free edit runs</h2></div></div>
+            <ul class="fe-steps">
+                <li class="pr-ins info"><span class="pr-ins-i">1</span><div><h3>You grant it</h3><p>It appears on the client's dashboard with a "Use my free edit" button.</p></div></li>
+                <li class="pr-ins action"><span class="pr-ins-i">2</span><div><h3>The client sends a request</h3><p>They pick any editor, a format and write a brief. It lands under <b>Needs action</b>.</p></div></li>
+                <li class="pr-ins info"><span class="pr-ins-i">3</span><div><h3>You arrange it</h3><p>Contact the editor, then press <b>Start</b>. The client sees "Editing".</p></div></li>
+                <li class="pr-ins info"><span class="pr-ins-i">4</span><div><h3>Deliver</h3><p>Paste the finished video link and press <b>Delivered</b>. The client can watch it and rate the editor.</p></div></li>
+            </ul>
+        </section>
+    </div>
+
+    <div class="fe-top" style="margin-top:1.25rem">
+        <section class="pr-card pr-in" aria-labelledby="rw-claims-h">
+            <div class="pr-card-h"><div><h2 id="rw-claims-h">Rewards: claims to confirm</h2>
+                <p>Check with the editor, then confirm. Each confirmed service is +{{ points_per_service }} points; every {{ reward_at }} points
+                    gives the client a free service automatically (it appears as an unused free edit below).</p></div></div>
+            {% if pending_claims %}
+            <div class="pr-scroll"><table class="pr-tbl">
+                <thead><tr><th>Client</th><th>Service</th><th class="num">Actions</th></tr></thead>
+                <tbody>
+                {% for c in pending_claims %}
+                <tr>
+                    <td><a class="pr-name" href="{% url 'manage_user_journey' c.client_id %}">@{{ c.client.username }}</a><span class="pr-sub">{{ c.created_at|date:"j M Y, H:i" }}</span></td>
+                    <td><span class="pr-name" dir="auto">{{ c.title }}</span>
+                        <span class="pr-sub">{% if c.editor %}with <a href="{% url 'preview' c.editor.username %}" target="_blank" rel="noopener">@{{ c.editor.username }}</a>{% if c.editor.personal_info.phone %} · {{ c.editor.personal_info.phone }}{% endif %}{% endif %}{% if c.amount %} · {{ c.amount }} EGP{% endif %}</span></td>
+                    <td class="num"><div class="fe-acts">
+                        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="confirm_service"><input type="hidden" name="id" value="{{ c.id }}"><button class="pr-btn pr-btn-primary" type="submit">Confirm</button></form>
+                        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="reject_service"><input type="hidden" name="id" value="{{ c.id }}"><button class="pr-btn is-danger" type="submit">Not confirmed</button></form>
+                    </div></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table></div>
+            {% else %}<p class="pr-empty">No claims waiting.</p>{% endif %}
+        </section>
+
+        <section class="pr-card pr-in" aria-labelledby="rw-log-h">
+            <div class="pr-card-h"><div><h2 id="rw-log-h">Log a completed service</h2>
+                <p>For jobs you arranged yourself. It counts as confirmed right away.</p></div></div>
+            <form method="post" class="fe-form">
+                {% csrf_token %}<input type="hidden" name="action" value="log_service">
+                <div class="fe-row">
+                    <div class="fe-field"><label for="rw-client">Client</label>
+                        <input id="rw-client" class="fe-input" name="client" list="fe-clients" required placeholder="Username or email" autocomplete="off"></div>
+                    <div class="fe-field"><label for="rw-editor">Editor <span style="font-weight:500;color:var(--muted)">(optional)</span></label>
+                        <input id="rw-editor" class="fe-input" name="editor" placeholder="username" autocomplete="off"></div>
+                </div>
+                <div class="fe-row">
+                    <div class="fe-field" style="grid-column:span 2"><label for="rw-title">Service</label>
+                        <input id="rw-title" class="fe-input" name="title" maxlength="200" required placeholder="e.g. 4 reels for the menu launch"></div>
+                    <div class="fe-field"><label for="rw-amount">Price (EGP)</label>
+                        <input id="rw-amount" class="fe-input" name="amount" inputmode="numeric" placeholder="optional"></div>
+                </div>
+                <div><button type="submit" class="pr-btn pr-btn-primary" style="padding:.625rem 1.125rem;font-size:.8125rem">Log service</button></div>
+            </form>
+            {% if recent_services %}
+            <ul class="pr-notes">
+                {% for s in recent_services|slice:":6" %}<li><b>@{{ s.client.username }}</b> · <span dir="auto">{{ s.title }}</span>{% if s.editor %} · @{{ s.editor.username }}{% endif %} · {{ s.confirmed_at|date:"j M" }}</li>{% endfor %}
+            </ul>
+            {% endif %}
+        </section>
+    </div>
+
+    <section class="pr-card pr-section pr-in" style="margin-top:1.25rem" aria-labelledby="fe-list-h">
+        <div class="pr-card-h"><div><h2 id="fe-list-h">All free edits</h2>
+            <p>Requests waiting on you come first. "Send back" lets the client choose again; "Cancel" removes the edit.</p></div></div>
+        <nav class="fe-tabs" aria-label="Filter by status">
+            {% for t in tabs %}<a class="fe-tab{% if t.on %} is-on{% endif %}{% if t.key == 'requested' and t.count %} is-hot{% endif %}" href="{{ t.href }}">{{ t.label }} <b>{{ t.count }}</b></a>{% endfor %}
+        </nav>
+        {% if rows %}
+        <div class="pr-scroll">
+        <table class="pr-tbl">
+            <thead><tr><th>Client</th><th>Status</th><th>Editor &amp; brief</th><th>Dates</th><th class="num">Actions</th></tr></thead>
+            <tbody>
+            {% for g in rows %}
+            <tr>
+                <td>
+                    <a class="pr-name" href="{% url 'manage_user_journey' g.client_id %}">{{ g.client_name }}</a>
+                    <span class="pr-sub">@{{ g.client.username }} · {{ g.client.email }}</span>
+                    {% if g.note %}<span class="pr-sub" title="Internal note">Note: {{ g.note }}</span>{% endif %}
+                </td>
+                <td>
+                    {% if g.is_expired %}<span class="pr-pill pr-pill-slate">Expired</span>
+                    {% elif g.status == 'requested' %}<span class="pr-pill pr-pill-warn">Needs action</span>
+                    {% elif g.status == 'available' and g.source == 'loyalty' %}<span class="pr-pill pr-pill-brand">Rewards · unused</span>
+                    {% elif g.status == 'in_progress' %}<span class="pr-pill pr-pill-brand">In progress</span>
+                    {% elif g.status == 'delivered' %}<span class="pr-pill pr-pill-good">Delivered</span>
+                    {% elif g.status == 'cancelled' %}<span class="pr-pill pr-pill-bad">Cancelled</span>
+                    {% else %}<span class="pr-pill pr-pill-slate">Unused</span>{% endif %}
+                </td>
+                <td>
+                    {% if g.editor %}
+                    <a class="pr-name" href="{% url 'preview' g.editor.username %}" target="_blank" rel="noopener">{{ g.editor_name }}</a>
+                    <span class="pr-sub">@{{ g.editor.username }}{% if g.editor.personal_info.phone %} · {{ g.editor.personal_info.phone }}{% endif %} · {{ g.get_video_format_display }}</span>
+                    {% if g.brief %}<details class="fe-brief"><summary>{{ g.brief|truncatechars:70 }}</summary><p dir="auto">{{ g.brief }}</p></details>{% endif %}
+                    {% if g.footage_url %}<a class="pr-sub" href="{{ g.footage_url }}" target="_blank" rel="noopener noreferrer">Footage ↗</a>{% endif %}
+                    {% if g.delivered_url %}<a class="pr-sub" href="{{ g.delivered_url }}" target="_blank" rel="noopener noreferrer">Delivered video ↗</a>{% endif %}
+                    {% else %}<span class="pr-sub">Not chosen yet</span>{% endif %}
+                </td>
+                <td style="white-space:nowrap">
+                    <span class="pr-sub">Granted {{ g.created_at|date:"j M Y" }}{% if g.granted_by %} by {{ g.granted_by.username }}{% endif %}</span>
+                    {% if g.requested_at %}<span class="pr-sub">Requested {{ g.requested_at|date:"j M Y, H:i" }}</span>{% endif %}
+                    {% if g.delivered_at %}<span class="pr-sub">Delivered {{ g.delivered_at|date:"j M Y" }}</span>{% endif %}
+                    {% if g.expires_at and g.status == 'available' %}<span class="pr-sub">Expires {{ g.expires_at|date:"j M Y" }}</span>{% endif %}
+                </td>
+                <td class="num">
+                    <div class="fe-acts">
+                    {% for a in g.actions %}
+                        {% if a == 'deliver' %}
+                        <form method="post" class="fe-deliver">{% csrf_token %}
+                            <input type="hidden" name="action" value="deliver"><input type="hidden" name="id" value="{{ g.id }}">
+                            <input type="url" name="delivered_url" placeholder="Video link (optional)" aria-label="Delivered video link">
+                            <button class="pr-btn pr-btn-primary" type="submit">Delivered</button>
+                        </form>
+                        {% else %}
+                        <form method="post"{% if a == 'cancel' or a == 'revoke' %} onsubmit="return confirm('Remove this free edit from @{{ g.client.username }}?');"{% endif %}>{% csrf_token %}
+                            <input type="hidden" name="action" value="{{ a }}"><input type="hidden" name="id" value="{{ g.id }}">
+                            <button class="pr-btn{% if a == 'start' %} pr-btn-primary{% elif a == 'cancel' or a == 'revoke' %} is-danger{% endif %}" type="submit">
+                                {% if a == 'start' %}Start{% elif a == 'return' %}Send back{% elif a == 'cancel' %}Cancel{% elif a == 'revoke' %}Revoke{% elif a == 'restore' %}Restore{% endif %}
+                            </button>
+                        </form>
+                        {% endif %}
+                    {% endfor %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p class="pr-empty">{% if status %}Nothing here.{% else %}No free edits yet. Grant the first one above.{% endif %}</p>
+        {% endif %}
+    </section>
+
+    <div style="margin-top:3rem"><a href="{% url 'manage_dashboard' %}" class="pr-back">&larr; Back to manage</a></div>
+</div>
+</div>
+{% endblock %}

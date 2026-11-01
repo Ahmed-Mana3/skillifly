@@ -1,696 +1,854 @@
 {% extends "core/base.html" %}
 {% load static %}
 
-{% block title %}Admin Management Hub | Skillifly{% endblock %}
+{% block title %}Control Center | Skillifly Admin{% endblock %}
+{% block ambient_orbs %}{% endblock %}
+
+{% comment %}
+The manage hub: the first page the team opens. Top to bottom: the business in four numbers (Revenue
+insights' own, so they always agree), what is waiting on someone, the reports, every tool grouped by
+the job it does, then the settings that live here (promotions, landing page). Brand tokens are the
+landing page's (core/landing/_styles.html): Plus Jakarta Sans + DM Sans, violet, ink and night.
+{% endcomment %}
 
 {% block extra_head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
 <style>
-    .manage-card {
-        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-        border: 1px solid rgba(0, 0, 0, 0.05);
+    body { background: #F8F7FC !important; }
+    footer { background: transparent; }
+
+    /* ── Tokens (from the landing page) ─────────────────── */
+    .mg {
+        --ink: #0B0A14; --ink-2: #2E2C3D; --muted: #64627A; --faint: #9A98AE;
+        --line: rgba(11,10,20,.08); --line-2: rgba(11,10,20,.14);
+        --paper: #fff; --paper-2: #F8F7FC; --paper-3: #F1EFF8;
+        --brand: #7C3AED; --brand-600: #6D28D9; --brand-700: #5B21B6; --brand-50: #F5F3FF; --brand-100: #EDE9FE;
+        --night: #0B0A14; --night-2: #14121F; --night-3: #1D1A2B; --night-line: rgba(255,255,255,.09); --night-text: #C9C6DA;
+        --gold: #F5B83D; --mint: #10B981;
+        --good: #047857; --good-bg: #ECFDF5; --bad: #B91C1C; --bad-bg: #FEF2F2; --warn: #B45309; --warn-bg: #FFFBEB;
+        --radius: 20px; --radius-lg: 28px;
+        --shadow-sm: 0 1px 2px rgba(11,10,20,.05), 0 2px 8px -2px rgba(11,10,20,.06);
+        --shadow: 0 2px 4px rgba(11,10,20,.04), 0 16px 40px -12px rgba(11,10,20,.14);
+        --display: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+        --body: 'DM Sans', system-ui, sans-serif;
+        font-family: var(--body); color: var(--ink-2); padding: 1.75rem 0 4rem;
     }
-    .manage-card:hover {
-        transform: translateY(-8px);
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
-        border-color: rgba(59, 130, 246, 0.2);
-    }
-    .icon-box {
-        transition: all 0.4s ease;
-    }
-    .manage-card:hover .icon-box {
-        transform: scale(1.1) rotate(5deg);
-    }
-    .gradient-text {
-        background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-    .animate-fadeInUp {
-        animation: fadeInUp 0.6s ease-out forwards;
-        opacity: 0;
-    }
-    @keyframes fadeInUp {
-        from { transform: translateY(20px); opacity: 0; }
-        to { transform: translateY(0); opacity: 1; }
-    }
+    .mg *, .mg *::before, .mg *::after { box-sizing: border-box; }
+    .mg a { text-decoration: none; color: inherit; }
+    .mg h1, .mg h2, .mg h3 { font-family: var(--display); color: var(--ink); margin: 0; letter-spacing: -.015em; }
+    .mg-wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+    .mg-num { font-variant-numeric: tabular-nums; }
+    .mg a:focus-visible, .mg button:focus-visible, .mg input:focus-visible, .mg select:focus-visible,
+    .mg-dialog button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    @media (max-width: 640px) { .mg-wrap { padding: 0 16px; } }
+
+    /* ── Buttons ────────────────────────────────────────── */
+    .mg-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; font-family: var(--body);
+              font-weight: 700; font-size: .875rem; padding: .6875rem 1.125rem; border-radius: 12px; border: 1px solid transparent;
+              cursor: pointer; white-space: nowrap; transition: background .2s, border-color .2s, color .2s, box-shadow .2s, transform .2s; }
+    .mg-btn:active { transform: scale(.98); }
+    .mg-btn svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+    .mg-btn--primary { background: var(--brand); color: #fff !important; box-shadow: 0 10px 24px -10px rgba(124,58,237,.6); }
+    .mg-btn--primary:hover { background: var(--brand-600); }
+    .mg-btn--ghost { background: #fff; color: var(--ink) !important; border-color: var(--line-2); }
+    .mg-btn--ghost:hover { border-color: var(--ink); }
+    .mg-btn--light { background: #fff; color: var(--ink) !important; }
+    .mg-btn--light:hover { background: var(--brand-50); }
+    .mg-btn--outline-light { background: transparent; color: #fff !important; border-color: rgba(255,255,255,.22); }
+    .mg-btn--outline-light:hover { border-color: #fff; }
+    .mg-btn--sm { padding: .4375rem .75rem; font-size: .8125rem; border-radius: 10px; }
+    .mg-link { display: inline-flex; align-items: center; gap: .375rem; font-weight: 700; font-size: .875rem; color: var(--brand) !important; }
+    .mg-link svg { width: .9375rem; height: .9375rem; transition: transform .2s; }
+    .mg-link:hover svg, a:hover > .mg-link svg { transform: translateX(3px); }
+    .mg-icon-btn { width: 2.125rem; height: 2.125rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px;
+                   border: 1px solid transparent; background: transparent; color: var(--faint); cursor: pointer; transition: all .15s; }
+    .mg-icon-btn svg { width: 1rem; height: 1rem; }
+    .mg-icon-btn:hover { background: #fff; border-color: var(--line-2); color: var(--ink); }
+    .mg-icon-btn.is-danger:hover { background: var(--bad-bg); border-color: #fecaca; color: var(--bad); }
+
+    /* ── Pills ──────────────────────────────────────────── */
+    .mg-pill { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .625rem; border-radius: 999px;
+               font-size: .75rem; font-weight: 700; white-space: nowrap; }
+    .mg-pill i { width: .4375rem; height: .4375rem; border-radius: 999px; background: currentColor; }
+    .mg-pill--live { background: var(--good-bg); color: var(--good); }
+    .mg-pill--off { background: var(--paper-3); color: var(--muted); }
+    .mg-pill--warn { background: #FEF3C7; color: #92400E; }
+    .mg-pill--brand { background: var(--brand-100); color: var(--brand-700); }
+
+    /* ── Hero (night, like the landing's dark sections) ─── */
+    .mg-hero { position: relative; overflow: hidden; background: var(--night); color: var(--night-text);
+               border-radius: var(--radius-lg); padding: 1.75rem 2rem 2rem; isolation: isolate; }
+    .mg-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+        background: radial-gradient(700px 320px at 12% -10%, rgba(124,58,237,.38), transparent 70%),
+                    radial-gradient(520px 260px at 95% 10%, rgba(245,184,61,.10), transparent 70%); }
+    .mg-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .mg-brand { display: inline-flex; align-items: center; gap: .625rem; color: #fff; font-family: var(--display); font-weight: 800; font-size: 1.0625rem; }
+    .mg-brand img { width: 1.75rem; height: 1.75rem; object-fit: contain; }
+    .mg-brand span { padding: .1875rem .5625rem; border-radius: 999px; border: 1px solid var(--night-line); font-family: var(--body);
+                     font-size: .6875rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #B79CFF; }
+    .mg-hero-meta { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .8125rem; }
+    .mg-hero-main { display: grid; gap: 1.5rem; align-items: end; margin-top: 2.25rem; }
+    @media (min-width: 960px) { .mg-hero-main { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
+    .mg-hero h1 { color: #fff; font-weight: 800; font-size: clamp(2rem, 1.3rem + 2.6vw, 3rem); line-height: 1.08; letter-spacing: -.022em; }
+    .mg-hero h1 em { font-style: normal; color: #B79CFF; }
+    .mg-hero-lead { margin: .75rem 0 0; font-size: 1.0625rem; line-height: 1.55; max-width: 34rem; }
+    .mg-search { display: flex; align-items: center; gap: .5rem; background: rgba(255,255,255,.06); border: 1px solid var(--night-line);
+                 border-radius: 14px; padding: .375rem .375rem .375rem 1rem; transition: border-color .2s, background .2s; }
+    .mg-search:focus-within { border-color: #B79CFF; background: rgba(255,255,255,.09); }
+    .mg-search svg { width: 1.125rem; height: 1.125rem; color: var(--night-text); flex-shrink: 0; }
+    .mg-search input { flex: 1; min-width: 0; border: 0; outline: 0 !important; background: transparent; font: inherit; font-size: .9375rem;
+                       color: #fff; padding: .5rem 0; }
+    .mg-search input::placeholder { color: #8E8AA6; }
+    .mg-search-hint { margin: .5rem 0 0; font-size: .75rem; color: #8E8AA6; }
+
+    .mg-kpis { display: grid; gap: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 2rem; }
+    @media (min-width: 960px) { .mg-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .mg-kpi { display: flex; flex-direction: column; gap: .375rem; min-width: 0; padding: 1.125rem 1.25rem; border-radius: 16px;
+              background: rgba(255,255,255,.04); border: 1px solid var(--night-line); transition: background .2s, border-color .2s; }
+    .mg-kpi:hover { background: rgba(255,255,255,.07); border-color: rgba(183,156,255,.4); }
+    .mg-kpi-l { font-size: .8125rem; font-weight: 600; color: var(--night-text); }
+    .mg-kpi-v { display: flex; align-items: baseline; gap: .375rem; flex-wrap: wrap; }
+    .mg-kpi-v strong { font-family: var(--display); font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); font-weight: 800; color: #fff;
+                       letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .mg-kpi-v em { font-style: normal; font-size: .8125rem; font-weight: 600; color: #8E8AA6; }
+    .mg-kpi-d { display: flex; align-items: center; gap: .375rem; flex-wrap: wrap; font-size: .75rem; color: #8E8AA6; }
+    .mg-kpi-s { font-size: .75rem; color: #8E8AA6; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; }
+    .mg-delta { display: inline-flex; padding: .0625rem .4375rem; border-radius: 999px; font-weight: 700; font-size: .75rem;
+                background: rgba(255,255,255,.08); color: var(--night-text); font-variant-numeric: tabular-nums; }
+    .mg-delta.good { background: rgba(16,185,129,.16); color: #6EE7B7; }
+    .mg-delta.bad { background: rgba(239,68,68,.16); color: #FCA5A5; }
+    .mg-hero-foot { margin: 1rem 0 0; font-size: .75rem; color: #8E8AA6; }
+
+    /* ── In-page nav ────────────────────────────────────── */
+    .mg-nav { position: sticky; top: 4.5rem; z-index: 30; margin: 1.25rem 0 0; }
+    .mg-nav-in { display: flex; gap: .25rem; padding: .3125rem; width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: none;
+                 background: rgba(255,255,255,.85); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+                 border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-sm); }
+    .mg-nav-in::-webkit-scrollbar { display: none; }
+    .mg-nav a { padding: .5rem .875rem; border-radius: 10px; font-size: .8125rem; font-weight: 700; color: var(--muted); white-space: nowrap; transition: background .15s, color .15s; }
+    .mg-nav a:hover { color: var(--ink); background: var(--paper-3); }
+    .mg-nav a.is-on { background: var(--ink); color: #fff; }
+
+    /* ── Sections ───────────────────────────────────────── */
+    .mg-sec { margin-top: 3rem; scroll-margin-top: 8.5rem; }
+    .mg-sec-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+    .mg-eyebrow { display: block; font-size: .75rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); margin-bottom: .5rem; }
+    .mg-sec-h h2 { font-size: clamp(1.375rem, 1.1rem + 1vw, 1.75rem); font-weight: 800; }
+    .mg-sec-h p { margin: .375rem 0 0; font-size: .9375rem; color: var(--muted); max-width: 40rem; line-height: 1.55; }
+    .mg-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 1.5rem; min-width: 0; }
+    .mg-card-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+    .mg-card-h h3 { font-size: 1.0625rem; font-weight: 700; }
+    .mg-card-h p { margin: .25rem 0 0; font-size: .8125rem; color: var(--muted); line-height: 1.5; max-width: 36rem; }
+    .mg-grid { display: grid; gap: 1rem; }
+    .mg-grid > * { min-width: 0; }
+
+    /* ── Today: attention queue ─────────────────────────── */
+    @media (min-width: 960px) { .mg-today { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); } }
+    .mg-queue { list-style: none; margin: 0; padding: 0; }
+    .mg-q { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: 1rem 0; border-top: 1px solid var(--line); }
+    .mg-q:first-child { border-top: 0; padding-top: 0; }
+    .mg-q:last-child { padding-bottom: 0; }
+    .mg-q-n { width: 3rem; height: 3rem; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+              font-family: var(--display); font-weight: 800; font-size: 1.25rem; background: var(--brand-100); color: var(--brand-700); font-variant-numeric: tabular-nums; }
+    .mg-q.is-clear .mg-q-n { background: var(--good-bg); color: var(--good); }
+    .mg-q-n svg { width: 1.25rem; height: 1.25rem; }
+    .mg-q h3 { font-family: var(--body) !important; font-size: .9375rem; font-weight: 700; letter-spacing: 0; }
+    .mg-q p { margin: .1875rem 0 0; font-size: .8125rem; color: var(--muted); line-height: 1.5; }
+    .mg-q.is-clear h3 { color: var(--ink-2); }
+    @media (max-width: 560px) { .mg-q { grid-template-columns: auto minmax(0, 1fr); } .mg-q .mg-btn { grid-column: 2; justify-self: start; } }
+
+    .mg-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: .625rem; }
+    .mg-bars li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 2.25rem; gap: .75rem; align-items: center; font-size: .8125rem; }
+    .mg-bars span { color: var(--ink-2); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mg-bars b { color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+    .mg-bar { height: .5rem; border-radius: 999px; background: var(--paper-3); overflow: hidden; }
+    .mg-bar i { display: block; height: 100%; border-radius: 999px; background: var(--brand); min-width: 3px; }
+    .mg-bars li:nth-child(n+2) .mg-bar i { background: #A78BFA; }
+    .mg-bars li:nth-child(n+4) .mg-bar i { background: #C4B5FD; }
+    .mg-empty { padding: 1.5rem 1rem; text-align: center; font-size: .875rem; color: var(--muted); }
+
+    /* ── Reports ────────────────────────────────────────── */
+    .mg-reports { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+    .mg-report { position: relative; display: flex; flex-direction: column; gap: .75rem; padding: 1.5rem; border-radius: var(--radius);
+                 background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow-sm); transition: transform .2s, box-shadow .2s, border-color .2s; }
+    .mg-report:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: rgba(124,58,237,.3); }
+    .mg-report h3 { font-size: 1.125rem; font-weight: 700; }
+    .mg-report p { margin: 0; font-size: .875rem; line-height: 1.55; color: var(--muted); flex: 1; }
+    .mg-report.is-lead { background: linear-gradient(160deg, #fff 30%, var(--brand-50)); border-color: rgba(124,58,237,.28); }
+    .mg-report .mg-pill { position: absolute; top: 1.25rem; right: 1.25rem; }
+    .mg-ico { width: 2.75rem; height: 2.75rem; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+              background: var(--brand-50); color: var(--brand); flex-shrink: 0; }
+    .mg-ico svg { width: 1.375rem; height: 1.375rem; }
+    .mg-report.is-lead .mg-ico { background: var(--brand); color: #fff; }
+
+    /* ── Tools ──────────────────────────────────────────── */
+    @media (min-width: 900px) { .mg-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .mg-group { padding: .5rem; }
+    .mg-group-h { padding: .875rem 1rem .5rem; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+    .mg-tool { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .875rem; align-items: center; padding: .75rem 1rem;
+               border-radius: 14px; transition: background .15s; }
+    .mg-tool:hover { background: var(--paper-2); }
+    .mg-tool .mg-ico { width: 2.375rem; height: 2.375rem; border-radius: 12px; background: var(--paper-3); color: var(--ink-2); transition: background .15s, color .15s; }
+    .mg-tool .mg-ico svg { width: 1.125rem; height: 1.125rem; }
+    .mg-tool:hover .mg-ico { background: var(--brand-100); color: var(--brand); }
+    .mg-tool strong { display: block; font-size: .9375rem; font-weight: 700; color: var(--ink); }
+    .mg-tool small { display: block; font-size: .8125rem; color: var(--muted); line-height: 1.45; margin-top: .0625rem; }
+    .mg-tool-end { display: inline-flex; align-items: center; gap: .5rem; color: var(--faint); }
+    .mg-tool-end > svg { width: 1rem; height: 1rem; transition: transform .2s, color .2s; }
+    .mg-tool:hover .mg-tool-end > svg { transform: translateX(3px); color: var(--brand); }
+
+    /* ── Forms ──────────────────────────────────────────── */
+    .mg label.mg-label, .mg-dialog label.mg-label { display: block; font-size: .8125rem; font-weight: 700; color: var(--ink); margin-bottom: .4375rem; }
+    .mg-help { margin: .375rem 0 0; font-size: .75rem; color: var(--muted); line-height: 1.45; }
+    .mg .sf-input, .mg-dialog .sf-input { border-radius: 12px; font-family: var(--body); font-size: .9375rem; padding: .6875rem .875rem; height: 2.875rem; }
+    .mg .sf-input:focus, .mg-dialog .sf-input:focus { border-color: var(--brand) !important; box-shadow: 0 0 0 4px rgba(124,58,237,.12) !important; }
+    .mg-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 1rem; border-radius: 14px;
+                     background: var(--paper-2); border: 1px solid var(--line); }
+    .mg-switch-row strong { display: block; font-size: .875rem; color: var(--ink); }
+    .mg-switch-row small { display: block; font-size: .75rem; color: var(--muted); margin-top: .125rem; }
+    .mg-switch input[type="checkbox"], .mg-switch-row input[type="checkbox"] {
+        -webkit-appearance: none; appearance: none; width: 2.75rem; height: 1.5rem; border-radius: 999px; background: #D6D3E3;
+        position: relative; cursor: pointer; flex-shrink: 0; transition: background .2s; border: 0; margin: 0; }
+    .mg-switch input[type="checkbox"]::after, .mg-switch-row input[type="checkbox"]::after {
+        content: ""; position: absolute; top: .1875rem; left: .1875rem; width: 1.125rem; height: 1.125rem; border-radius: 999px;
+        background: #fff; box-shadow: 0 1px 3px rgba(11,10,20,.25); transition: transform .2s; }
+    .mg-switch input[type="checkbox"]:checked, .mg-switch-row input[type="checkbox"]:checked { background: var(--brand); }
+    .mg-switch input[type="checkbox"]:checked::after, .mg-switch-row input[type="checkbox"]:checked::after { transform: translateX(1.25rem); }
+    .mg-suffix { position: relative; }
+    .mg-suffix .sf-input { padding-right: 2.25rem; }
+    .mg-suffix::after { content: attr(data-suffix); position: absolute; right: .875rem; top: 50%; transform: translateY(-50%);
+                        font-size: .875rem; font-weight: 700; color: var(--muted); pointer-events: none; }
+
+    /* ── Promotions ─────────────────────────────────────── */
+    @media (min-width: 960px) { .mg-promo { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); } }
+    .mg-banner-form { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; }
+    .mg-preview { margin-top: 1.25rem; display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; padding: .875rem 1rem; border-radius: 14px;
+                  background: var(--night); color: #fff; font-size: .875rem; font-weight: 600; }
+    .mg-preview code { padding: .125rem .5rem; border-radius: 8px; background: rgba(245,184,61,.16); color: var(--gold); font-weight: 700; font-family: ui-monospace, monospace; }
+    .mg-preview.is-off { background: var(--paper-3); color: var(--muted); }
+    .mg-copy { display: flex; gap: .5rem; align-items: stretch; margin-top: .25rem; }
+    .mg-copy output { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 .875rem; border-radius: 12px; background: var(--paper-2);
+                      border: 1px solid var(--line); font-family: ui-monospace, monospace; font-size: .8125rem; color: var(--ink-2);
+                      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .mg-tbl-wrap { overflow-x: auto; margin: 0 -1.5rem -1.5rem; }
+    .mg-tbl { width: 100%; border-collapse: collapse; min-width: 34rem; }
+    .mg-tbl th { text-align: left; padding: .75rem 1.5rem; font-size: .6875rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+                 color: var(--faint); background: var(--paper-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); white-space: nowrap; }
+    .mg-tbl td { padding: .875rem 1.5rem; font-size: .875rem; color: var(--ink-2); border-bottom: 1px solid var(--line); vertical-align: middle; }
+    .mg-tbl tbody tr:last-child td { border-bottom: 0; }
+    .mg-tbl tbody tr:hover { background: #FCFBFE; }
+    .mg-tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .mg-tbl .end { text-align: right; white-space: nowrap; }
+    .mg-code { display: inline-block; padding: .25rem .5625rem; border-radius: 8px; background: var(--paper-3); color: var(--ink);
+               font-family: ui-monospace, monospace; font-weight: 700; font-size: .8125rem; letter-spacing: .02em; }
+    .mg-actions { display: inline-flex; align-items: center; gap: .25rem; }
+    .mg-actions form { display: inline; margin: 0; }
+
+    /* ── Landing page controls ──────────────────────────── */
+    @media (min-width: 1024px) { .mg-showcase { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } }
+    .mg-tabs { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+    .mg-tab { display: flex; align-items: center; gap: .625rem; padding: .5rem .5rem .5rem .75rem; border-radius: 14px; background: var(--paper-2); border: 1px solid var(--line); }
+    .mg-tab-pos { width: 1.5rem; height: 1.5rem; border-radius: 8px; background: var(--brand-100); color: var(--brand-700); font-size: .75rem;
+                  font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; counter-increment: tab; }
+    .mg-tabs { counter-reset: tab; }
+    .mg-tab-pos::before { content: counter(tab); }
+    .mg-tab-name { min-width: 0; flex: 0 1 9rem; }
+    .mg-tab-name strong { display: block; font-size: .875rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mg-tab-name small { display: block; font-size: .6875rem; color: var(--faint); font-family: ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mg-tab select.sf-input { flex: 1; min-width: 0; height: 2.375rem; padding: .375rem .625rem; font-size: .8125rem; background: #fff !important; }
+    @media (max-width: 560px) { .mg-tab { flex-wrap: wrap; } .mg-tab select.sf-input { flex-basis: 100%; order: 5; } .mg-tab-name { flex: 1; } }
+    .mg-add { display: flex; gap: .5rem; margin-top: .75rem; }
+    .mg-add .sf-input { flex: 1; min-width: 0; }
+    .mg-side { display: grid; gap: 1rem; align-content: start; }
+
+    .mg-avatar { width: 2.5rem; height: 2.5rem; border-radius: 12px; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
+                 background: linear-gradient(135deg, #7C3AED, #4F46E5); color: #fff; font-weight: 800; font-size: .875rem; }
+    .mg-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .mg-person { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+    .mg-person strong { display: block; color: var(--ink); font-weight: 700; }
+    .mg-person a { font-size: .75rem; font-weight: 700; color: var(--brand); }
+    .mg-person a:hover { text-decoration: underline; }
+    .mg-status { display: inline-flex; align-items: center; gap: .375rem; font-size: .8125rem; font-weight: 700; }
+    .mg-status i { width: .5rem; height: .5rem; border-radius: 999px; }
+    .mg-status.on { color: var(--good); } .mg-status.on i { background: var(--mint); }
+    .mg-status.off { color: var(--faint); } .mg-status.off i { background: #D6D3E3; }
+    .mg-add-entry { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+    .mg-add-entry label { font-size: .8125rem; font-weight: 700; color: var(--ink); margin-right: .25rem; }
+    .mg-add-entry select { flex: 1 1 16rem; min-width: 0; }
+
+    /* ── Footer strip ───────────────────────────────────── */
+    .mg-foot { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: .5rem 1.5rem;
+               align-items: center; justify-content: space-between; font-size: .8125rem; color: var(--muted); }
+    .mg-foot nav { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+    .mg-foot a { font-weight: 700; color: var(--ink-2); }
+    .mg-foot a:hover { color: var(--brand); }
+
+    /* ── Dialog ─────────────────────────────────────────── */
+    .mg-dialog { width: min(30rem, calc(100vw - 2rem)); border: 0; border-radius: var(--radius-lg); padding: 0; color: var(--ink-2);
+                 font-family: 'DM Sans', system-ui, sans-serif; box-shadow: 0 30px 80px -24px rgba(11,10,20,.45); }
+    .mg-dialog::backdrop { background: rgba(11,10,20,.55); backdrop-filter: blur(4px); }
+    .mg-dialog-in { padding: 1.75rem; display: grid; gap: 1.125rem; }
+    .mg-dialog-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+    .mg-dialog h2 { font-family: 'Plus Jakarta Sans', 'DM Sans', sans-serif; font-size: 1.375rem; font-weight: 800; color: #0B0A14; margin: 0; }
+    .mg-dialog-h p { margin: .25rem 0 0; font-size: .875rem; color: #64627A; }
+
+    /* ── Motion ─────────────────────────────────────────── */
+    .mg-in { animation: mgRise .55s cubic-bezier(.22,1,.36,1) backwards; }
+    .mg-in[data-d="1"] { animation-delay: .06s; } .mg-in[data-d="2"] { animation-delay: .12s; } .mg-in[data-d="3"] { animation-delay: .18s; }
+    @keyframes mgRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .mg-in { animation: none; } .mg *, .mg-dialog * { transition: none !important; } }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-6 py-16">
-    <!-- Header Section -->
-    <div class="mb-16 text-center animate-fadeInUp">
-        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900 text-white text-[10px] font-bold uppercase tracking-[0.2em] mb-6">
-            <span class="relative flex h-2 w-2">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                <span class="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
-            </span>
-            Control Center
+{% firstof user.first_name user.username as who %}
+<div class="mg">
+<div class="mg-wrap">
+
+    <!-- ── The business today ─────────────────────────── -->
+    <header class="mg-hero mg-in">
+        <div class="mg-hero-top">
+            <span class="mg-brand"><img src="{% static 'img/bird.png' %}" alt="">Skillifly <span>Control center</span></span>
+            <div class="mg-hero-meta">
+                <span>{% now "l, j F Y" %}</span>
+                <a href="{% url 'index' %}" class="mg-btn mg-btn--outline-light mg-btn--sm" target="_blank" rel="noopener">View site</a>
+            </div>
         </div>
-        <h1 class="text-5xl md:text-6xl font-bold mb-6 text-black" style="font-family: 'Syne', sans-serif;">
-            Manage <span class="gradient-text">Skillifly</span> <img src="{% static 'img/bird.png' %}" alt="Skillifly" class="inline-block h-[1em] w-[1em] object-contain">
-        </h1>
-        <p class="text-slate-500 text-lg max-w-2xl mx-auto font-medium">
-            Unified access to all administrative tools, platform analytics, and exclusive pages.
-        </p>
-    </div>
 
-    <!-- Management Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        
-        <!-- Platform Analytics -->
-        <a href="{% url 'admin_dashboard' %}" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.1s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center mb-8 group-hover:bg-blue-500 transition-colors">
-                <svg class="w-8 h-8 text-blue-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                </svg>
+        <div class="mg-hero-main">
+            <div>
+                <h1>{{ greeting }}, <em>{{ who }}</em>.</h1>
+                <p class="mg-hero-lead">Here is where the business stands, what is waiting on the team, and every tool to run Skillifly.</p>
             </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">Executive Overview</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">The whole business on one page: growth, signup to paid, money, acquisition and what needs a decision.</p>
-            <div class="flex items-center text-blue-600 text-xs font-bold uppercase tracking-wider">
-                Explore Dashboard
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div>
+                <form action="{% url 'manage_user_lookup' %}" method="get" class="mg-search" role="search">
+                    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+                    <input type="search" name="q" placeholder="Find a user: name, email, phone, domain…" aria-label="Find a user" autocomplete="off">
+                    <button type="submit" class="mg-btn mg-btn--light mg-btn--sm">Search</button>
+                </form>
+                <p class="mg-search-hint">Opens their full journey: payments, activity, health score and next best action.</p>
             </div>
-        </a>
-
-        <!-- Revenue Report -->
-        <a href="{% url 'revenue_report' %}" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.2s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-emerald-50 flex items-center justify-center mb-8 group-hover:bg-emerald-500 transition-colors">
-                <svg class="w-8 h-8 text-emerald-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">Revenue Insights</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">Revenue and its pace, monthly recurring revenue, renewals due, discount cost and top customers.</p>
-            <div class="flex items-center text-emerald-600 text-xs font-bold uppercase tracking-wider">
-                View Financials
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- System Database (Django Admin) -->
-        <a href="/admin/" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.3s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-purple-50 flex items-center justify-center mb-8 group-hover:bg-purple-600 transition-colors">
-                <svg class="w-8 h-8 text-purple-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">System Core</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">Direct access to the underlying database, user records, and system configurations.</p>
-            <div class="flex items-center text-purple-600 text-xs font-bold uppercase tracking-wider">
-                Open Database
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- Manual Payments -->
-        <a href="/admin/core/manualpayment/" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.4s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-orange-50 flex items-center justify-center mb-8 group-hover:bg-orange-500 transition-colors">
-                <svg class="w-8 h-8 text-orange-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">Payment Verification</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">Review and approve manual InstaPay and Vodafone Cash receipt submissions.</p>
-            <div class="flex items-center text-orange-600 text-xs font-bold uppercase tracking-wider">
-                Verify Receipts
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- User Activity Monitoring -->
-        <a href="{% url 'user_activity_report' %}" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.5s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-cyan-50 flex items-center justify-center mb-8 group-hover:bg-cyan-500 transition-colors">
-                <svg class="w-8 h-8 text-cyan-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">User Activity</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">Active users, signup setup and retention, customers at risk, and who to contact today.</p>
-            <div class="flex items-center text-cyan-600 text-xs font-bold uppercase tracking-wider">
-                Open Report
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- User Lookup: one user's full journey -->
-        <a href="{% url 'manage_user_lookup' %}" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.52s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-violet-50 flex items-center justify-center mb-8 group-hover:bg-violet-600 transition-colors">
-                <svg class="w-8 h-8 text-violet-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M11 8a2 2 0 100 4 2 2 0 000-4zm-3.5 7.5a4 4 0 017 0M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">User Lookup</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">Search any user and see everything they did: journey, payments, AI chats, a health score and the next best action.</p>
-            <div class="flex items-center text-violet-600 text-xs font-bold uppercase tracking-wider">
-                Find a User
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- Payment Tracking -->
-        <a href="{% url 'manage_payment_tracking' %}" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.55s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-teal-50 flex items-center justify-center mb-8 group-hover:bg-teal-500 transition-colors">
-                <svg class="w-8 h-8 text-teal-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">Payment Tracking</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">Revenue, conversion and where buyers drop out of the payment flow, plus who to follow up with.</p>
-            <div class="flex items-center text-teal-600 text-xs font-bold uppercase tracking-wider">
-                View Funnel Stats
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- User Reviews -->
-        <a href="/admin/core/review/" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.5s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-rose-50 flex items-center justify-center mb-8 group-hover:bg-rose-500 transition-colors">
-                <svg class="w-8 h-8 text-rose-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.382-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">Manage Reviews</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">Moderate user testimonials, feature the best reviews on the landing page.</p>
-            <div class="flex items-center text-rose-600 text-xs font-bold uppercase tracking-wider">
-                Moderate Feedback
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- Review the Website (site reviews) -->
-        <a href="{% url 'review_website' %}" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.6s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-indigo-50 flex items-center justify-center mb-8 group-hover:bg-indigo-500 transition-colors">
-                <svg class="w-8 h-8 text-indigo-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">Review the Website</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">Leave a review of Skillifly itself. Editor and client reviews are managed separately.</p>
-            <div class="flex items-center text-indigo-600 text-xs font-bold uppercase tracking-wider">
-                Add Site Review
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- Affiliate Management Hub -->
-        <a href="{% url 'manage_affiliates' %}" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.7s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-yellow-50 flex items-center justify-center mb-8 group-hover:bg-yellow-500 transition-colors">
-                <svg class="w-8 h-8 text-yellow-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">Affiliate Hub</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">Manage partners, track referral earnings, and monitor payout requests.</p>
-            <div class="flex items-center text-yellow-600 text-xs font-bold uppercase tracking-wider">
-                Manage Program
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- "How did you hear about us?" survey (Arabic, 25 XP) -->
-        <a href="{% url 'arabic_heard_about' %}" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.75s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-pink-50 flex items-center justify-center mb-8 group-hover:bg-pink-500 transition-colors">
-                <svg class="w-8 h-8 text-pink-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">Heard-About Survey</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-5">Arabic one-tap page asking how a user found Skillifly. Answering earns them 25 XP once.</p>
-            {% if heard_about.total %}
-            <div class="mb-6 space-y-2" aria-label="Answers so far">
-                {% for row in heard_about.rows %}
-                <div class="flex items-center gap-3 text-xs font-semibold text-slate-600">
-                    <span class="w-24 shrink-0 truncate" dir="rtl">{{ row.label }}</span>
-                    <span class="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden"><span class="block h-full rounded-full bg-pink-500" style="width: {{ row.percent }}%"></span></span>
-                    <span class="w-8 text-right tabular-nums">{{ row.count }}</span>
-                </div>
-                {% endfor %}
-            </div>
-            {% endif %}
-            <div class="flex items-center text-pink-600 text-xs font-bold uppercase tracking-wider">
-                Open Survey{% if heard_about.total %} · {{ heard_about.total }} answer{{ heard_about.total|pluralize }}{% endif %}
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- Heard-about answers tracker -->
-        <a href="{% url 'manage_heard_about' %}" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.78s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-pink-50 flex items-center justify-center mb-8 group-hover:bg-pink-500 transition-colors">
-                <svg class="w-8 h-8 text-pink-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">Heard-About Answers</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-8">Track every answer: counts per source, top Instagram creators, and who said what.</p>
-            <div class="flex items-center text-pink-600 text-xs font-bold uppercase tracking-wider">
-                View Answers
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- Blog Management Hub -->
-        <a href="{% url 'blog_dashboard' %}" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.8s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-fuchsia-50 flex items-center justify-center mb-8 group-hover:bg-fuchsia-500 transition-colors">
-                <svg class="w-8 h-8 text-fuchsia-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" />
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">Blog Manager</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">Create, edit, and publish SEO-optimized articles on the Skillifly blog.</p>
-            <div class="flex items-center text-fuchsia-600 text-xs font-bold uppercase tracking-wider">
-                Manage Blog
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- Experience Order Manager -->
-        <a href="{% url 'manage_experience_order' %}" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 0.9s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-violet-50 flex items-center justify-center mb-8 group-hover:bg-violet-600 transition-colors">
-                <svg class="w-8 h-8 text-violet-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h10M4 18h10M15 14l3 3 3-3M18 17V11"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">Experience Order</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">Curate and reorder work experiences shown on any user's public portfolio. Drag-and-drop or use arrow controls.</p>
-            <div class="flex items-center text-violet-600 text-xs font-bold uppercase tracking-wider">
-                Reorder Experiences
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-        <!-- Theme Order Manager -->
-        <a href="{% url 'manage_theme_order' %}" class="manage-card group bg-white rounded-[2.5rem] p-10 animate-fadeInUp" style="animation-delay: 1s">
-            <div class="icon-box w-16 h-16 rounded-2xl bg-sky-50 flex items-center justify-center mb-8 group-hover:bg-sky-600 transition-colors">
-                <svg class="w-8 h-8 text-sky-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/>
-                </svg>
-            </div>
-            <h3 class="text-2xl font-bold mb-3 text-black" style="font-family: 'Syne', sans-serif;">Themes Order</h3>
-            <p class="text-slate-500 text-sm leading-relaxed mb-6">Choose the order themes appear in on the themes page. Drag-and-drop, or reset to automatic (by number of uses).</p>
-            <div class="flex items-center text-sky-600 text-xs font-bold uppercase tracking-wider">
-                Reorder Themes
-                <svg class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 8l4 4m0 0l-4 4m4-4H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-        </a>
-
-    </div>
-
-    <!-- Quick Actions Footer -->
-    <div class="mt-20 p-10 bg-slate-900 rounded-[2.5rem] flex flex-col md:flex-row items-center justify-between gap-8 animate-fadeInUp" style="animation-delay: 0.8s">
-        <div class="text-white">
-            <h4 class="text-xl font-bold mb-1" style="font-family: 'Syne', sans-serif;">Recruit Affiliates</h4>
-            <p class="text-slate-400 text-sm font-medium">Send this link to potential partners to join the program.</p>
         </div>
-        <div class="flex items-center gap-4 w-full md:w-auto">
-            <div class="flex-1 bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-slate-300 text-sm font-mono truncate max-w-md">
-                https://skillifly.cloud/affiliate/
-            </div>
-            <button onclick="navigator.clipboard.writeText('https://skillifly.cloud/affiliate/'); this.innerText='Copied!'; setTimeout(() => this.innerText='Copy Link', 2000)" class="px-8 py-4 bg-white text-black rounded-2xl font-bold text-sm hover:bg-slate-200 transition-all whitespace-nowrap">
-                Copy Link
-            </button>
+
+        <div class="mg-kpis">
+            {% for k in pulse %}
+            <a href="{{ k.href }}" class="mg-kpi">
+                <span class="mg-kpi-l">{{ k.label }}</span>
+                <span class="mg-kpi-v"><strong>{{ k.value }}</strong>{% if k.unit %}<em>{{ k.unit }}</em>{% endif %}</span>
+                {% if k.delta %}<span class="mg-kpi-d"><b class="mg-delta {{ k.tone }}">{{ k.delta.label }}</b> vs {{ k.vs }}</span>{% endif %}
+                <span class="mg-kpi-s">{{ k.sub }}</span>
+            </a>
+            {% endfor %}
         </div>
-    </div>
+        <p class="mg-hero-foot">{{ pulse_period }} · team accounts left out · same numbers as Revenue insights.</p>
+    </header>
 
+    <nav class="mg-nav" aria-label="On this page">
+        <div class="mg-nav-in">
+            <a href="#today">Today{% if attention_open %} · {{ attention_open }}{% endif %}</a>
+            <a href="#reports">Reports</a>
+            <a href="#tools">Tools</a>
+            <a href="#promotions">Promotions</a>
+            <a href="#landing">Landing page</a>
+        </div>
+    </nav>
 
-    <!-- Management Sections -->
-    <div class="mt-20 space-y-16">
-        
-        <!-- Site Banner Management -->
-        <div class="bg-white rounded-[2.5rem] p-10 border border-slate-100 animate-fadeInUp" style="animation-delay: 0.7s">
-            <div class="flex flex-col md:flex-row md:items-center justify-between mb-10 gap-6">
-                <div>
-                    <h2 class="text-3xl font-bold text-black mb-2" style="font-family: 'Syne', sans-serif;">Site Discount Banner</h2>
-                    <p class="text-slate-500 text-sm">Control the global discount announcement shown to users in their dashboard.</p>
-                </div>
-                <div class="px-4 py-2 rounded-full bg-blue-50 text-blue-600 text-xs font-bold uppercase tracking-wider">
-                    Global Settings
-                </div>
+    <!-- ── Today ──────────────────────────────────────── -->
+    <section id="today" class="mg-sec">
+        <div class="mg-sec-h">
+            <div>
+                <span class="mg-eyebrow">Today</span>
+                <h2>{% if attention_open %}{{ attention_open }} thing{{ attention_open|pluralize }} need{{ attention_open|pluralize:"s," }} the team{% else %}Nothing is waiting on the team{% endif %}</h2>
             </div>
-
-            <form action="{% url 'manage_banner_update' %}" method="POST" class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                {% csrf_token %}
-                <div class="space-y-2">
-                    <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Discount %</label>
-                    {{ banner_form.banner_discount_percentage }}
-                </div>
-                <div class="space-y-2">
-                    <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Coupon Code</label>
-                    {{ banner_form.banner_coupon_code }}
-                </div>
-                <div class="flex items-end gap-4">
-                    <div class="flex-1 space-y-2">
-                        <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Is Active</label>
-                        <div class="flex items-center h-[52px] px-4 bg-slate-50 rounded-2xl border border-transparent focus-within:border-blue-500/20 transition-all">
-                            {{ banner_form.banner_is_active }}
-                            <span class="ml-3 text-sm font-medium text-slate-600">Enable Banner</span>
+        </div>
+        <div class="mg-grid mg-today">
+            <div class="mg-card mg-in" data-d="1">
+                <ul class="mg-queue">
+                    {% for a in attention %}
+                    <li class="mg-q{% if not a.count %} is-clear{% endif %}">
+                        <span class="mg-q-n">{% if a.count %}{{ a.count }}{% else %}<svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-label="Clear"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>{% endif %}</span>
+                        <div>
+                            <h3>{{ a.title }}{% if a.key == 'free_edits' and a.count %} <span class="mg-pill mg-pill--warn">{{ a.count }} waiting</span>{% endif %}</h3>
+                            <p>{{ a.body }}</p>
                         </div>
+                        <a href="{{ a.href }}" class="mg-btn {% if a.count %}mg-btn--primary{% else %}mg-btn--ghost{% endif %} mg-btn--sm">{{ a.cta }}</a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="mg-card mg-in" data-d="2">
+                <div class="mg-card-h">
+                    <div>
+                        <h3>How new users find us</h3>
+                        <p>{% if heard_about.total %}{{ heard_about.total }} answer{{ heard_about.total|pluralize }} to the in-app survey.{% else %}No survey answers yet.{% endif %}</p>
                     </div>
-                    <button type="submit" class="h-[52px] px-8 bg-black text-white rounded-2xl font-bold text-sm hover:bg-slate-800 transition-all">
-                        Update Settings
-                    </button>
                 </div>
-            </form>
+                {% if heard_about.total %}
+                <ul class="mg-bars" aria-label="Answers by source">
+                    {% for row in heard_about.rows|slice:":6" %}
+                    <li>
+                        <span dir="rtl" title="{{ row.label }}">{{ row.label }}</span>
+                        <span class="mg-bar"><i style="width: {{ row.percent }}%"></i></span>
+                        <b>{{ row.count }}</b>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="mg-empty">Answers appear here as users take the survey.</p>
+                {% endif %}
+                <div style="display:flex; gap:1rem; flex-wrap:wrap; margin-top:1.25rem;">
+                    <a href="{% url 'manage_heard_about' %}" class="mg-link">All answers <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg></a>
+                    <a href="{% url 'arabic_heard_about' %}" class="mg-link" target="_blank" rel="noopener">Survey page <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg></a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Reports ────────────────────────────────────── -->
+    <section id="reports" class="mg-sec">
+        <div class="mg-sec-h">
+            <div>
+                <span class="mg-eyebrow">Reports</span>
+                <h2>Decide with the numbers</h2>
+                <p>Start with the executive overview; the others are the detail behind it.</p>
+            </div>
+        </div>
+        <div class="mg-grid mg-reports">
+            <a href="{% url 'admin_dashboard' %}" class="mg-report is-lead mg-in" data-d="1">
+                <span class="mg-pill mg-pill--brand">Start here</span>
+                <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg></span>
+                <h3>Executive overview</h3>
+                <p>The whole business on one page: growth, signup to paid, money, acquisition and what needs a decision.</p>
+                <span class="mg-link">Open overview <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg></span>
+            </a>
+            <a href="{% url 'revenue_report' %}" class="mg-report mg-in" data-d="1">
+                <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path stroke-linecap="round" d="M6 9.5v5M18 9.5v5"/></svg></span>
+                <h3>Revenue insights</h3>
+                <p>Revenue and its pace, recurring revenue, renewals due, discount cost and top customers.</p>
+                <span class="mg-link">View financials <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg></span>
+            </a>
+            <a href="{% url 'user_activity_report' %}" class="mg-report mg-in" data-d="2">
+                <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>
+                <h3>User activity</h3>
+                <p>Active users, setup and retention, customers at risk, and who to contact today.</p>
+                <span class="mg-link">Open report <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg></span>
+            </a>
+            <a href="{% url 'manage_payment_tracking' %}" class="mg-report mg-in" data-d="3">
+                <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5h16l-6 7v6l-4 2v-8L4 5z"/></svg></span>
+                <h3>Payment funnel</h3>
+                <p>Where buyers drop out between pricing and paid, what they pay, and who to follow up with.</p>
+                <span class="mg-link">View funnel <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg></span>
+            </a>
+        </div>
+    </section>
+
+    <!-- ── Tools ──────────────────────────────────────── -->
+    <section id="tools" class="mg-sec">
+        <div class="mg-sec-h">
+            <div>
+                <span class="mg-eyebrow">Tools</span>
+                <h2>Run the day-to-day</h2>
+                <p>Grouped by the job they do.</p>
+            </div>
+        </div>
+        <div class="mg-grid mg-tools">
+            <div class="mg-card mg-group mg-in" data-d="1">
+                <div class="mg-group-h">Customers</div>
+                <a href="{% url 'manage_user_lookup' %}" class="mg-tool">
+                    <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path stroke-linecap="round" d="M4 21a8 8 0 0116 0"/></svg></span>
+                    <span><strong>User lookup</strong><small>Anyone's journey, payments and next step</small></span>
+                    <span class="mg-tool-end"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
+                </a>
+                <a href="/admin/core/manualpayment/" class="mg-tool">
+                    <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zm3 6h6m-6 4h4"/></svg></span>
+                    <span><strong>Payment receipts</strong><small>Approve InstaPay and Vodafone Cash receipts</small></span>
+                    <span class="mg-tool-end">{% if receipts_waiting %}<span class="mg-pill mg-pill--warn">{{ receipts_waiting }}</span>{% endif %}<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
+                </a>
+                <a href="{% url 'manage_free_edits' %}" class="mg-tool">
+                    <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7m0 0H7.5a2.5 2.5 0 110-5C11 2 12 7 12 7zm0 0h4.5a2.5 2.5 0 100-5C13 2 12 7 12 7z"/></svg></span>
+                    <span><strong>Free edits &amp; rewards</strong><small>Gift edits, confirm points, run requests</small></span>
+                    <span class="mg-tool-end">{% if free_edits_waiting %}<span class="mg-pill mg-pill--warn">{{ free_edits_waiting }}</span>{% endif %}<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
+                </a>
+                <a href="{% url 'manage_affiliates' %}" class="mg-tool">
+                    <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path stroke-linecap="round" d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18 14.5a6.5 6.5 0 013.5 5.5"/></svg></span>
+                    <span><strong>Affiliate hub</strong><small>Partners, referral earnings, payouts</small></span>
+                    <span class="mg-tool-end"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
+                </a>
+            </div>
+
+            <div class="mg-card mg-group mg-in" data-d="2">
+                <div class="mg-group-h">Growth &amp; content</div>
+                <a href="{% url 'blog_dashboard' %}" class="mg-tool">
+                    <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4h12a2 2 0 012 2v14H6a2 2 0 01-2-2V4zm14 4h2v10a2 2 0 01-2 2M8 8h6M8 12h6M8 16h3"/></svg></span>
+                    <span><strong>Blog manager</strong><small>Write and publish SEO articles</small></span>
+                    <span class="mg-tool-end"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
+                </a>
+                <a href="{% url 'manage_heard_about' %}" class="mg-tool">
+                    <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10v4a1 1 0 001 1h3l5 4V5L7 9H4a1 1 0 00-1 1zm13-2a5 5 0 010 8"/></svg></span>
+                    <span><strong>Heard-about answers</strong><small>Sources, top creators, every answer</small></span>
+                    <span class="mg-tool-end"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
+                </a>
+                <a href="/admin/core/review/" class="mg-tool">
+                    <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7L12 3z"/></svg></span>
+                    <span><strong>Editor reviews</strong><small>Moderate and feature testimonials</small></span>
+                    <span class="mg-tool-end"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
+                </a>
+                <a href="{% url 'review_website' %}" class="mg-tool">
+                    <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16v4zm9-13l4 4"/></svg></span>
+                    <span><strong>Review the website</strong><small>Add a review of Skillifly itself</small></span>
+                    <span class="mg-tool-end"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
+                </a>
+            </div>
+
+            <div class="mg-card mg-group mg-in" data-d="3">
+                <div class="mg-group-h">Portfolios &amp; system</div>
+                <a href="{% url 'manage_theme_order' %}" class="mg-tool">
+                    <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>
+                    <span><strong>Themes order</strong><small>Order of themes on the themes page</small></span>
+                    <span class="mg-tool-end"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
+                </a>
+                <a href="{% url 'manage_experience_order' %}" class="mg-tool">
+                    <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h11M4 12h11M4 18h7m7-8v10m0 0l-3-3m3 3l3-3"/></svg></span>
+                    <span><strong>Experience order</strong><small>Reorder experience on any portfolio</small></span>
+                    <span class="mg-tool-end"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
+                </a>
+                <a href="/admin/core/showcase/" class="mg-tool">
+                    <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path stroke-linecap="round" d="M8 21h8"/></svg></span>
+                    <span><strong>Showcase records</strong><small>Edit titles and preview images</small></span>
+                    <span class="mg-tool-end"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
+                </a>
+                <a href="/admin/" class="mg-tool">
+                    <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
+                    <span><strong>Database admin</strong><small>Every record and system setting</small></span>
+                    <span class="mg-tool-end"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Promotions ─────────────────────────────────── -->
+    <section id="promotions" class="mg-sec">
+        <div class="mg-sec-h">
+            <div>
+                <span class="mg-eyebrow">Promotions</span>
+                <h2>Offers and codes</h2>
+                <p>The discount banner users see in their dashboard, the codes they can use at checkout, and the partner signup link.</p>
+            </div>
         </div>
 
-        <!-- Discount Codes Management -->
-        <div class="bg-white rounded-[2.5rem] p-10 border border-slate-100 animate-fadeInUp" style="animation-delay: 0.8s">
-            <div class="flex flex-col md:flex-row md:items-center justify-between mb-10 gap-6">
-                <div>
-                    <h2 class="text-3xl font-bold text-black mb-2" style="font-family: 'Syne', sans-serif;">Discount Codes</h2>
-                    <p class="text-slate-500 text-sm">Create and manage exclusive promotional codes for users.</p>
+        <div class="mg-grid mg-promo">
+            <div class="mg-card mg-in" data-d="1">
+                <div class="mg-card-h">
+                    <div>
+                        <h3>Dashboard discount banner</h3>
+                        <p>Shown at the top of every user's dashboard while it is on.</p>
+                    </div>
+                    {% if site_settings.banner_is_active %}<span class="mg-pill mg-pill--live"><i></i>Live</span>{% else %}<span class="mg-pill mg-pill--off"><i></i>Off</span>{% endif %}
                 </div>
-                <button onclick="document.getElementById('createCodeModal').classList.remove('hidden')" class="px-6 py-3 bg-blue-600 text-white rounded-2xl font-bold text-sm hover:bg-blue-700 transition-all flex items-center gap-2">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 4v16m8-8H4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    Create New Code
+                <form action="{% url 'manage_banner_update' %}" method="POST" class="mg-banner-form">
+                    {% csrf_token %}
+                    <div>
+                        <label class="mg-label" for="{{ banner_form.banner_discount_percentage.id_for_label }}">Discount</label>
+                        <div class="mg-suffix" data-suffix="%">{{ banner_form.banner_discount_percentage }}</div>
+                    </div>
+                    <div>
+                        <label class="mg-label" for="{{ banner_form.banner_coupon_code.id_for_label }}">Coupon code</label>
+                        {{ banner_form.banner_coupon_code }}
+                    </div>
+                    <label class="mg-switch-row" for="{{ banner_form.banner_is_active.id_for_label }}">
+                        <span><strong>Show banner</strong><small>Visible to all users</small></span>
+                        {{ banner_form.banner_is_active }}
+                    </label>
+                    <button type="submit" class="mg-btn mg-btn--primary" style="height:2.875rem;">Save banner</button>
+                </form>
+                <div class="mg-preview{% if not site_settings.banner_is_active %} is-off{% endif %}" aria-label="What users see">
+                    {% if site_settings.banner_is_active %}
+                    <span>Users see:</span> <span>{{ site_settings.banner_discount_percentage|default:0 }}% off any plan</span>{% if site_settings.banner_coupon_code %} <span>with</span> <code>{{ site_settings.banner_coupon_code }}</code>{% endif %}
+                    {% else %}
+                    <span>The banner is hidden. Turn it on to announce an offer.</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="mg-card mg-in" data-d="2">
+                <div class="mg-card-h">
+                    <div>
+                        <h3>Recruit affiliates</h3>
+                        <p>Send this link to creators and partners. They sign up and get their own referral code.</p>
+                    </div>
+                </div>
+                <div class="mg-copy">
+                    <output id="affiliateLink">https://skillifly.cloud/affiliate/</output>
+                    <button type="button" class="mg-btn mg-btn--ghost mg-btn--sm" data-copy="https://skillifly.cloud/affiliate/">Copy link</button>
+                </div>
+                <div style="margin-top:1.25rem;">
+                    <a href="{% url 'manage_affiliates' %}" class="mg-link">Manage partners <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg></a>
+                </div>
+            </div>
+        </div>
+
+        <div class="mg-card mg-in" style="margin-top:1rem;">
+            <div class="mg-card-h">
+                <div>
+                    <h3>Discount codes</h3>
+                    <p>{{ discount_codes|length }} code{{ discount_codes|length|pluralize }} · {{ active_codes }} active. Pausing a code stops new checkouts from using it.</p>
+                </div>
+                <button type="button" class="mg-btn mg-btn--primary" data-open="createCodeModal">
+                    <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+                    New code
                 </button>
             </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-left">
+            <div class="mg-tbl-wrap">
+                <table class="mg-tbl">
                     <thead>
-                        <tr class="border-b border-slate-50">
-                            <th class="pb-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Code</th>
-                            <th class="pb-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Discount</th>
-                            <th class="pb-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Owner</th>
-                            <th class="pb-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Usage</th>
-                            <th class="pb-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Status</th>
-                            <th class="pb-4 text-xs font-bold text-slate-400 uppercase tracking-widest text-right">Actions</th>
-                        </tr>
+                        <tr><th>Code</th><th class="num">Discount</th><th>Owner</th><th class="num">Used</th><th>Status</th><th class="end">Actions</th></tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-50">
+                    <tbody>
                         {% for code in discount_codes %}
-                        <tr class="group hover:bg-slate-50/50 transition-colors">
-                            <td class="py-6">
-                                <span class="px-3 py-1 bg-slate-100 text-slate-900 rounded-lg font-mono font-bold text-sm">
-                                    {{ code.code }}
-                                </span>
-                            </td>
-                            <td class="py-6">
-                                <span class="text-black font-bold">{{ code.discount_percentage }}%</span>
-                            </td>
-                            <td class="py-6 text-slate-500 text-sm">
-                                {{ code.owner.username }}
-                            </td>
-                            <td class="py-6 text-slate-500 text-sm">
-                                {{ code.usage_count }} times
-                            </td>
-                            <td class="py-6">
-                                {% if code.is_active %}
-                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[10px] font-bold uppercase tracking-wider">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                    Active
-                                </span>
-                                {% else %}
-                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-                                    Inactive
-                                </span>
-                                {% endif %}
-                            </td>
-                            <td class="py-6 text-right">
-                                <div class="flex items-center justify-end gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <a href="{% url 'manage_discounts_toggle' code.pk %}" class="p-2 rounded-xl hover:bg-white border border-transparent hover:border-slate-200 text-slate-400 hover:text-black transition-all" title="Toggle Status">
-                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
-                                        </svg>
+                        <tr>
+                            <td><span class="mg-code">{{ code.code }}</span></td>
+                            <td class="num"><b style="color:var(--ink)">{{ code.discount_percentage }}%</b></td>
+                            <td>{{ code.owner.username|default:"—" }}</td>
+                            <td class="num">{{ code.usage_count }}×</td>
+                            <td>{% if code.is_active %}<span class="mg-status on"><i></i>Active</span>{% else %}<span class="mg-status off"><i></i>Paused</span>{% endif %}</td>
+                            <td class="end">
+                                <span class="mg-actions">
+                                    <a href="{% url 'manage_discounts_toggle' code.pk %}" class="mg-btn mg-btn--ghost mg-btn--sm">{% if code.is_active %}Pause{% else %}Activate{% endif %}</a>
+                                    <a href="{% url 'manage_discounts_delete' code.pk %}" class="mg-icon-btn is-danger" title="Delete {{ code.code }}" aria-label="Delete {{ code.code }}" onclick="return confirm('Delete the code {{ code.code|escapejs }}? This cannot be undone.')">
+                                        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>
                                     </a>
-                                    <a href="{% url 'manage_discounts_delete' code.pk %}" class="p-2 rounded-xl hover:bg-rose-50 border border-transparent hover:border-rose-100 text-slate-400 hover:text-rose-600 transition-all" onclick="return confirm('Are you sure you want to delete this code?')" title="Delete Code">
-                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                                        </svg>
-                                    </a>
-                                </div>
+                                </span>
                             </td>
                         </tr>
                         {% empty %}
-                        <tr>
-                            <td colspan="6" class="py-12 text-center text-slate-400 text-sm italic">
-                                No discount codes created yet.
-                            </td>
-                        </tr>
+                        <tr><td colspan="6" class="mg-empty">No discount codes yet. Create one for a campaign or a partner.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
         </div>
+    </section>
 
-        <!-- Homepage Theme Showcase -->
-        <div class="bg-white rounded-[2.5rem] p-10 border border-slate-100 animate-fadeInUp" style="animation-delay: 0.8s">
-            <div class="flex flex-col md:flex-row md:items-center justify-between mb-10 gap-6">
+    <!-- ── Landing page ───────────────────────────────── -->
+    <section id="landing" class="mg-sec">
+        <div class="mg-sec-h">
+            <div>
+                <span class="mg-eyebrow">Landing page</span>
+                <h2>What visitors see first</h2>
+                <p>The live theme showcase under the hero, and the portfolios featured in “Made with Skillifly”.</p>
+            </div>
+            <a href="{% url 'index' %}" class="mg-btn mg-btn--ghost mg-btn--sm" target="_blank" rel="noopener">Open landing page</a>
+        </div>
+
+        <form action="{% url 'manage_showcase_update' %}" method="POST" id="showcaseSettingsForm" class="mg-card mg-in">
+            {% csrf_token %}
+            {{ showcase_form.showcase_themes }}
+            <input type="hidden" name="showcase_overrides" id="showcase_overrides">
+            <div class="mg-card-h">
                 <div>
-                    <h2 class="text-3xl font-bold text-black mb-2" style="font-family: 'Syne', sans-serif;">Homepage Theme Showcase</h2>
-                    <p class="text-slate-500 text-sm">Control the fake-browser tabs under the hero call-to-action, the zoom level, and which live portfolios each tab loads.</p>
-                </div>
-                <div class="px-4 py-2 rounded-full bg-purple-50 text-purple-600 text-xs font-bold uppercase tracking-wider">
-                    Landing Page
+                    <h3>Hero theme showcase</h3>
+                    <p>The browser-window tabs under the hero. Set their order and which live portfolio each tab loads.</p>
                 </div>
             </div>
-
-            <form action="{% url 'manage_showcase_update' %}" method="POST" id="showcaseSettingsForm">
-                {% csrf_token %}
-                {{ showcase_form.showcase_themes }}
-                <input type="hidden" name="showcase_overrides" id="showcase_overrides">
-
-                <div class="grid grid-cols-1 lg:grid-cols-5 gap-10">
-                    <!-- Theme tabs list -->
-                    <div class="lg:col-span-3">
-                        <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Tabs shown on the landing page</label>
-                        <ul id="showcaseThemeList" class="mt-4 space-y-3">
-                            {% for row in showcase_rows %}
-                            <li data-slug="{{ row.slug }}" class="flex items-center gap-3 bg-slate-50 rounded-2xl px-4 py-3 border border-transparent">
-                                <span class="drag-handle cursor-grab text-slate-300 font-black select-none" title="Drag to reorder">⋮⋮</span>
-                                <span class="w-3 h-3 rounded-md bg-gradient-to-br from-purple-600 to-blue-600 flex-shrink-0"></span>
-                                <span class="font-bold text-black text-sm min-w-0 truncate">{{ row.label }}</span>
-                                <span class="text-[10px] font-mono text-slate-400 hidden sm:block">{{ row.slug }}</span>
-                                <select data-role="override" data-slug="{{ row.slug }}" class="sf-input flex-1 min-w-0 text-sm" title="Portfolio shown for this tab">
-                                    <option value="">Auto pick</option>
-                                    {% for uname, ulabel in row.options %}
-                                    {% if uname == row.current_override %}
-                                    <option value="{{ uname }}" selected>{{ ulabel }}</option>
-                                    {% else %}
-                                    <option value="{{ uname }}">{{ ulabel }}</option>
-                                    {% endif %}
-                                    {% endfor %}
-                                </select>
-                                <button type="button" data-action="up" class="p-2 rounded-xl hover:bg-white border border-transparent hover:border-slate-200 text-slate-400 hover:text-black transition-all" title="Move up">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
-                                </button>
-                                <button type="button" data-action="down" class="p-2 rounded-xl hover:bg-white border border-transparent hover:border-slate-200 text-slate-400 hover:text-black transition-all" title="Move down">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                                </button>
-                                <button type="button" data-action="remove" class="p-2 rounded-xl hover:bg-rose-50 border border-transparent hover:border-rose-100 text-slate-400 hover:text-rose-600 transition-all" title="Remove tab">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                                </button>
-                            </li>
-                            {% empty %}
-                            <li class="text-slate-400 text-sm italic py-3 px-4">No tabs configured yet — add one below.</li>
-                            {% endfor %}
-                        </ul>
-
-                        <div class="flex items-center gap-3 mt-4">
-                            <select id="addThemeSelect" class="sf-input flex-1">
-                                {% for slug, label in theme_choices_raw %}
-                                <option value="{{ slug }}">{{ label }}</option>
+            <div class="mg-grid mg-showcase">
+                <div>
+                    <ul id="showcaseThemeList" class="mg-tabs">
+                        {% for row in showcase_rows %}
+                        <li data-slug="{{ row.slug }}" class="mg-tab">
+                            <span class="mg-tab-pos" aria-hidden="true"></span>
+                            <span class="mg-tab-name"><strong>{{ row.label }}</strong><small>{{ row.slug }}</small></span>
+                            <select data-role="override" data-slug="{{ row.slug }}" class="sf-input" aria-label="Portfolio shown for {{ row.label }}">
+                                <option value="">Auto pick a portfolio</option>
+                                {% for uname, ulabel in row.options %}
+                                <option value="{{ uname }}"{% if uname == row.current_override %} selected{% endif %}>{{ ulabel }}</option>
                                 {% endfor %}
                             </select>
-                            <button type="button" id="addThemeBtn" class="px-6 py-3 bg-purple-600 text-white rounded-2xl font-bold text-sm hover:bg-purple-700 transition-all flex items-center gap-2 whitespace-nowrap">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                                Add Tab
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Showcase settings -->
-                    <div class="lg:col-span-2 space-y-6">
-                        <div class="space-y-2">
-                            <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Default tab (loaded first)</label>
-                            {{ showcase_form.showcase_default_theme }}
-                        </div>
-                        <div class="space-y-2">
-                            <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Preview zoom</label>
-                            <div class="flex items-center gap-3 h-[52px] px-4 bg-slate-50 rounded-2xl">
-                                {{ showcase_form.showcase_zoom }}
-                                <span class="text-sm font-medium text-slate-600 whitespace-nowrap">%</span>
-                            </div>
-                            <p class="text-xs text-slate-400">Lower = more zoomed out. 50% shows the full page width inside the window.</p>
-                        </div>
-                        <div class="flex items-center justify-between bg-slate-50 rounded-2xl px-4 h-[52px]">
-                            <div>
-                                <div class="text-sm font-bold text-black">Auto-rotate tabs</div>
-                                <div class="text-xs text-slate-400">Cycle through themes until a visitor interacts.</div>
-                            </div>
-                            {{ showcase_form.showcase_auto_rotate }}
-                        </div>
-                        <button type="submit" class="w-full py-4 bg-black text-white rounded-2xl font-bold hover:bg-slate-800 transition-all">
-                            Save Showcase Settings
+                            <button type="button" data-action="up" class="mg-icon-btn" title="Move up" aria-label="Move {{ row.label }} up"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg></button>
+                            <button type="button" data-action="down" class="mg-icon-btn" title="Move down" aria-label="Move {{ row.label }} down"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg></button>
+                            <button type="button" data-action="remove" class="mg-icon-btn is-danger" title="Remove tab" aria-label="Remove {{ row.label }}"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+                        </li>
+                        {% empty %}
+                        <li class="mg-empty">No tabs yet. Add a theme below.</li>
+                        {% endfor %}
+                    </ul>
+                    <div class="mg-add">
+                        <select id="addThemeSelect" class="sf-input" aria-label="Theme to add">
+                            {% for slug, label in theme_choices_raw %}
+                            <option value="{{ slug }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="button" id="addThemeBtn" class="mg-btn mg-btn--ghost">
+                            <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+                            Add tab
                         </button>
                     </div>
                 </div>
-            </form>
-        </div>
 
-        <!-- Made with Skillifly -->
-        <div class="rounded-[2.5rem] bg-white shadow-xl shadow-purple-900/5 p-10" style="box-shadow: 0 25px 60px -15px rgba(124,58,237,.12);">
-            <div class="flex items-center justify-between mb-2">
-                <div>
-                    <h2 class="text-3xl font-bold text-black mb-2" style="font-family: 'Syne', sans-serif;">Made with Skillifly</h2>
-                    <p class="text-slate-500 text-sm">Who appears in the showcase on the landing page. Toggle visibility, reorder with the arrows, or remove entries entirely.</p>
-                </div>
-                <div class="px-4 py-2 rounded-full bg-purple-50 text-purple-600 text-xs font-bold uppercase tracking-wider">
-                    Landing Page
+                <div class="mg-side">
+                    <div>
+                        <label class="mg-label" for="{{ showcase_form.showcase_default_theme.id_for_label }}">Tab shown first</label>
+                        {{ showcase_form.showcase_default_theme }}
+                    </div>
+                    <div>
+                        <label class="mg-label" for="{{ showcase_form.showcase_zoom.id_for_label }}">Preview zoom</label>
+                        <div class="mg-suffix" data-suffix="%">{{ showcase_form.showcase_zoom }}</div>
+                        <p class="mg-help">Lower zooms out. 50% fits the full page width in the window.</p>
+                    </div>
+                    <label class="mg-switch-row" for="{{ showcase_form.showcase_auto_rotate.id_for_label }}">
+                        <span><strong>Auto-rotate tabs</strong><small>Cycle themes until a visitor interacts</small></span>
+                        {{ showcase_form.showcase_auto_rotate }}
+                    </label>
+                    <button type="submit" class="mg-btn mg-btn--primary">Save showcase</button>
                 </div>
             </div>
+        </form>
 
-            <div class="rounded-2xl border border-slate-100 overflow-hidden mt-6">
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="bg-slate-50 text-left text-xs font-bold text-slate-400 uppercase tracking-widest">
-                            <th class="px-5 py-3">Portfolio</th>
-                            <th class="px-5 py-3">Title</th>
-                            <th class="px-5 py-3 hidden md:table-cell">Status</th>
-                            <th class="px-5 py-3 text-right">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
+        <div class="mg-card mg-in" style="margin-top:1rem;">
+            <div class="mg-card-h">
+                <div>
+                    <h3>Made with Skillifly</h3>
+                    <p>Portfolios featured on the landing page, in this order. Hide one to keep it on file without showing it.</p>
+                </div>
+                <span class="mg-pill mg-pill--brand">{{ showcases|length }} featured</span>
+            </div>
+            <div class="mg-tbl-wrap" style="margin-bottom:0;">
+                <table class="mg-tbl">
+                    <thead><tr><th>Portfolio</th><th>Title</th><th>Status</th><th class="end">Actions</th></tr></thead>
+                    <tbody>
                         {% for sc in showcases %}
-                        <tr class="hover:bg-slate-50/60 transition-colors">
-                            <td class="px-5 py-3">
-                                <div class="flex items-center gap-3 min-w-0">
-                                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center text-white font-black flex-shrink-0">
-                                        {% if sc.preview_image %}
-                                        <img src="{{ sc.preview_image.url }}" alt="" class="w-full h-full object-cover rounded-xl">
-                                        {% elif sc.profile.user.first_name or sc.profile.user.last_name %}
-                                        {{ sc.profile.user.first_name|default:""|slice:":1" }}{{ sc.profile.user.last_name|default:""|slice:":1" }}
-                                        {% else %}
-                                        {{ sc.profile.user.username|slice:":1"|upper }}
-                                        {% endif %}
-                                    </div>
-                                    <div class="min-w-0">
-                                        <div class="font-bold text-black truncate">@{{ sc.profile.user.username }}</div>
-                                        <a href="{% url 'preview' sc.profile.user.username %}" target="_blank" class="text-xs text-purple-600 hover:underline whitespace-nowrap">View portfolio →</a>
-                                    </div>
+                        <tr>
+                            <td>
+                                <div class="mg-person">
+                                    <span class="mg-avatar">
+                                        {% if sc.preview_image %}<img src="{{ sc.preview_image.url }}" alt="">
+                                        {% elif sc.profile.user.first_name or sc.profile.user.last_name %}{{ sc.profile.user.first_name|default:""|slice:":1" }}{{ sc.profile.user.last_name|default:""|slice:":1" }}
+                                        {% else %}{{ sc.profile.user.username|slice:":1"|upper }}{% endif %}
+                                    </span>
+                                    <span style="min-width:0;">
+                                        <strong>@{{ sc.profile.user.username }}</strong>
+                                        <a href="{% url 'preview' sc.profile.user.username %}" target="_blank" rel="noopener">View portfolio</a>
+                                    </span>
                                 </div>
                             </td>
-                            <td class="px-5 py-3 text-slate-600 min-w-0">
-                                <span class="block truncate max-w-[200px]">{{ sc.title|default:"—" }}</span>
-                            </td>
-                            <td class="px-5 py-3 hidden md:table-cell">
-                                {% if sc.is_active %}
-                                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600">
-                                    <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Shown
+                            <td><span style="display:block; max-width:16rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ sc.title|default:"—" }}</span></td>
+                            <td>{% if sc.is_active %}<span class="mg-status on"><i></i>Shown</span>{% else %}<span class="mg-status off"><i></i>Hidden</span>{% endif %}</td>
+                            <td class="end">
+                                <span class="mg-actions">
+                                    <form method="POST" action="{% url 'manage_showcase_entry_move' sc.pk 'up' %}">{% csrf_token %}<button type="submit" class="mg-icon-btn" title="Move up" aria-label="Move @{{ sc.profile.user.username }} up"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg></button></form>
+                                    <form method="POST" action="{% url 'manage_showcase_entry_move' sc.pk 'down' %}">{% csrf_token %}<button type="submit" class="mg-icon-btn" title="Move down" aria-label="Move @{{ sc.profile.user.username }} down"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg></button></form>
+                                    <form method="POST" action="{% url 'manage_showcase_entry_toggle' sc.pk %}">{% csrf_token %}<button type="submit" class="mg-btn mg-btn--ghost mg-btn--sm">{% if sc.is_active %}Hide{% else %}Show{% endif %}</button></form>
+                                    <form method="POST" action="{% url 'manage_showcase_entry_delete' sc.pk %}">{% csrf_token %}<button type="submit" class="mg-icon-btn is-danger" title="Remove" aria-label="Remove @{{ sc.profile.user.username }}" onclick="return confirm('Remove @{{ sc.profile.user.username|escapejs }} from Made with Skillifly?')"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button></form>
                                 </span>
-                                {% else %}
-                                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400">
-                                    <span class="w-2 h-2 rounded-full bg-slate-300 inline-block"></span> Hidden
-                                </span>
-                                {% endif %}
-                            </td>
-                            <td class="px-5 py-3">
-                                <div class="flex items-center justify-end gap-1">
-                                    <form method="POST" action="{% url 'manage_showcase_entry_move' sc.pk 'up' %}" class="inline">
-                                        {% csrf_token %}
-                                        <button type="submit" class="p-2 rounded-xl hover:bg-white border border-transparent hover:border-slate-200 text-slate-400 hover:text-black transition-all" title="Move up">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
-                                        </button>
-                                    </form>
-                                    <form method="POST" action="{% url 'manage_showcase_entry_move' sc.pk 'down' %}" class="inline">
-                                        {% csrf_token %}
-                                        <button type="submit" class="p-2 rounded-xl hover:bg-white border border-transparent hover:border-slate-200 text-slate-400 hover:text-black transition-all" title="Move down">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                                        </button>
-                                    </form>
-                                    <form method="POST" action="{% url 'manage_showcase_entry_toggle' sc.pk %}" class="inline">
-                                        {% csrf_token %}
-                                        <button type="submit" class="p-2 rounded-xl hover:bg-white border border-transparent hover:border-slate-200 text-slate-400 hover:text-black transition-all" title="Show / hide">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                        </button>
-                                    </form>
-                                    <form method="POST" action="{% url 'manage_showcase_entry_delete' sc.pk %}" class="inline">
-                                        {% csrf_token %}
-                                        <button type="submit" onclick="return confirm('Remove @{{ sc.profile.user.username }} from Made with Skillifly?')" class="p-2 rounded-xl hover:bg-rose-50 border border-transparent hover:border-rose-100 text-slate-400 hover:text-rose-600 transition-all" title="Remove entry">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                                        </button>
-                                    </form>
-                                </div>
                             </td>
                         </tr>
                         {% empty %}
-                        <tr>
-                            <td colspan="4" class="px-5 py-8 text-slate-400 text-sm italic text-center">No entries yet — add a portfolio below to feature it on the landing page.</td>
-                        </tr>
+                        <tr><td colspan="4" class="mg-empty">No portfolios featured yet. Add one below.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-
-            <form method="POST" action="{% url 'manage_showcase_entry_add' %}" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-6">
+            <form method="POST" action="{% url 'manage_showcase_entry_add' %}" class="mg-add-entry">
                 {% csrf_token %}
-                <label class="text-xs font-bold text-slate-400 uppercase tracking-widest sm:mr-2 self-center">Add a portfolio</label>
-                <select name="username" class="flex-1 bg-slate-50 rounded-2xl px-4 h-[52px] text-sm font-medium text-black border border-transparent focus:outline-none focus:ring-2 focus:ring-purple-500/40 focus:border-purple-500">
+                <label for="showcaseAddUser">Feature a portfolio</label>
+                <select name="username" id="showcaseAddUser" class="sf-input">
                     {% for p in showcase_candidates %}
                     <option value="{{ p.user.username }}">@{{ p.user.username }}{% if p.user.first_name or p.user.last_name %} — {{ p.user.first_name }} {{ p.user.last_name }}{% endif %}</option>
                     {% empty %}
                     <option value="" disabled>All public portfolios are already featured</option>
                     {% endfor %}
                 </select>
-                <button type="submit" class="px-6 py-3 bg-purple-600 text-white rounded-2xl font-bold text-sm hover:bg-purple-700 transition-all flex items-center gap-2 whitespace-nowrap">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                    Add Entry
+                <button type="submit" class="mg-btn mg-btn--primary">
+                    <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+                    Add
                 </button>
             </form>
         </div>
+    </section>
 
-    </div>
+    <footer class="mg-foot">
+        <span>Skillifly control center · superusers only</span>
+        <nav aria-label="Elsewhere">
+            <a href="{% url 'index' %}">Home</a>
+            <a href="{% url 'dashboard' %}">My dashboard</a>
+            <a href="/admin/">Database admin</a>
+        </nav>
+    </footer>
 
-    <!-- Create Code Modal -->
-    <div id="createCodeModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-6">
-        <div class="bg-white rounded-[2.5rem] w-full max-w-lg p-10 animate-fadeInUp">
-            <div class="flex items-center justify-between mb-8">
-                <h3 class="text-3xl font-bold text-black" style="font-family: 'Syne', sans-serif;">New Discount</h3>
-                <button onclick="document.getElementById('createCodeModal').classList.add('hidden')" class="p-2 rounded-full hover:bg-slate-100 transition-colors">
-                    <svg class="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </button>
+    <!-- New discount code -->
+    <dialog id="createCodeModal" class="mg-dialog" aria-labelledby="createCodeTitle">
+        <form action="{% url 'manage_discounts_create' %}" method="POST" class="mg-dialog-in">
+            {% csrf_token %}
+            <div class="mg-dialog-h">
+                <div>
+                    <h2 id="createCodeTitle">New discount code</h2>
+                    <p>Users enter it at checkout.</p>
+                </div>
+                <button type="submit" formmethod="dialog" formnovalidate class="mg-icon-btn" aria-label="Close"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
             </div>
-            <form action="{% url 'manage_discounts_create' %}" method="POST" class="space-y-6">
-                {% csrf_token %}
-                <div class="space-y-2">
-                    <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Promo Code</label>
-                    {{ discount_form.code }}
-                </div>
-                <div class="space-y-2">
-                    <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Discount %</label>
-                    {{ discount_form.discount_percentage }}
-                </div>
-                <div class="space-y-2">
-                    <label class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Owner (Admin)</label>
-                    {{ discount_form.owner }}
-                </div>
-                <div class="flex items-center gap-3 pt-2">
-                    {{ discount_form.is_active }}
-                    <label class="text-sm font-medium text-slate-600">Active Immediately</label>
-                </div>
-                <div class="pt-6">
-                    <button type="submit" class="w-full py-4 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/20">
-                        Generate Discount Code
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
+            <div>
+                <label class="mg-label" for="{{ discount_form.code.id_for_label }}">Code</label>
+                {{ discount_form.code }}
+            </div>
+            <div>
+                <label class="mg-label" for="{{ discount_form.discount_percentage.id_for_label }}">Discount</label>
+                <div class="mg-suffix" data-suffix="%">{{ discount_form.discount_percentage }}</div>
+            </div>
+            <div>
+                <label class="mg-label" for="{{ discount_form.owner.id_for_label }}">Owner</label>
+                {{ discount_form.owner }}
+                <p class="mg-help">Who the code belongs to, for example a partner.</p>
+            </div>
+            <label class="mg-switch-row" for="{{ discount_form.is_active.id_for_label }}">
+                <span><strong>Active right away</strong><small>Otherwise it is saved paused</small></span>
+                {{ discount_form.is_active }}
+            </label>
+            <button type="submit" class="mg-btn mg-btn--primary" style="width:100%; padding:.875rem;">Create code</button>
+        </form>
+    </dialog>
 
-    <!-- Quick Links Footer -->
-    <div class="mt-20 pt-10 border-t border-slate-100 flex flex-wrap justify-center gap-8 animate-fadeInUp" style="animation-delay: 0.9s">
-        <a href="{% url 'index' %}" class="text-slate-400 hover:text-black text-xs font-bold uppercase tracking-widest transition-colors">Back to Home</a>
-        <a href="{% url 'dashboard' %}" class="text-slate-400 hover:text-black text-xs font-bold uppercase tracking-widest transition-colors">User Dashboard</a>
-        <a href="/admin/core/showcase/" class="text-slate-400 hover:text-black text-xs font-bold uppercase tracking-widest transition-colors">Showcase Manager</a>
-        <a href="{% url 'manage_experience_order' %}" class="text-slate-400 hover:text-black text-xs font-bold uppercase tracking-widest transition-colors">Experience Ordering</a>
-    </div>
+</div>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
+  (function () {
+    // Copy buttons + dialog openers
+    document.querySelectorAll('[data-copy]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var label = btn.textContent;
+        navigator.clipboard.writeText(btn.getAttribute('data-copy')).then(function () {
+          btn.textContent = 'Copied';
+          setTimeout(function () { btn.textContent = label; }, 1800);
+        });
+      });
+    });
+    document.querySelectorAll('[data-open]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var dlg = document.getElementById(btn.getAttribute('data-open'));
+        if (dlg && dlg.showModal) dlg.showModal();
+      });
+    });
+    var codeDialog = document.getElementById('createCodeModal');
+    if (codeDialog) codeDialog.addEventListener('click', function (e) { if (e.target === codeDialog) codeDialog.close(); });
+
+    // In-page nav: highlight the section in view
+    var links = Array.prototype.slice.call(document.querySelectorAll('.mg-nav a'));
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          links.forEach(function (a) { a.classList.toggle('is-on', a.getAttribute('href') === '#' + en.target.id); });
+        });
+      }, { rootMargin: '-40% 0px -55% 0px' });
+      links.forEach(function (a) { var s = document.querySelector(a.getAttribute('href')); if (s) io.observe(s); });
+    }
+  })();
+
   (function () {
     var form = document.getElementById('showcaseSettingsForm');
     if (!form) return;
@@ -701,6 +859,11 @@
     var addBtn = document.getElementById('addThemeBtn');
     var defaultSelect = form.querySelector('select[name="showcase_default_theme"]');
     var themeOptions = {{ theme_options_json|safe }};
+    var ICONS = {
+      up: '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>',
+      down: '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>',
+      remove: '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>'
+    };
 
     function order() {
       var slugs = [];
@@ -722,6 +885,8 @@
         opt.disabled = gone;
         opt.hidden = gone;
       });
+      var empty = list.querySelector('li:not([data-slug])');
+      if (empty && slugs.length) empty.remove();
     }
     function move(li, dir) {
       if (!li || !li.parentNode) return;
@@ -732,28 +897,27 @@
     function makeRow(slug, label) {
       var li = document.createElement('li');
       li.setAttribute('data-slug', slug);
-      li.className = 'flex items-center gap-3 bg-slate-50 rounded-2xl px-4 py-3 border border-transparent';
+      li.className = 'mg-tab';
 
-      var grip = document.createElement('span');
-      grip.className = 'drag-handle cursor-grab text-slate-300 font-black select-none';
-      grip.title = 'Drag to reorder';
-      grip.textContent = '⋮⋮';
-      var dot = document.createElement('span');
-      dot.className = 'w-3 h-3 rounded-md bg-gradient-to-br from-purple-600 to-blue-600 flex-shrink-0';
+      var pos = document.createElement('span');
+      pos.className = 'mg-tab-pos';
+      pos.setAttribute('aria-hidden', 'true');
       var name = document.createElement('span');
-      name.className = 'font-bold text-black text-sm min-w-0 truncate';
-      name.textContent = label;
-      var slugTag = document.createElement('span');
-      slugTag.className = 'text-[10px] font-mono text-slate-400 hidden sm:block';
-      slugTag.textContent = slug;
+      name.className = 'mg-tab-name';
+      var strong = document.createElement('strong');
+      strong.textContent = label;
+      var small = document.createElement('small');
+      small.textContent = slug;
+      name.appendChild(strong); name.appendChild(small);
 
       var sel = document.createElement('select');
-      sel.className = 'sf-input flex-1 min-w-0 text-sm';
+      sel.className = 'sf-input';
       sel.setAttribute('data-role', 'override');
       sel.setAttribute('data-slug', slug);
+      sel.setAttribute('aria-label', 'Portfolio shown for ' + label);
       var auto = document.createElement('option');
       auto.value = '';
-      auto.textContent = 'Auto pick';
+      auto.textContent = 'Auto pick a portfolio';
       sel.appendChild(auto);
       (themeOptions[slug] || []).forEach(function (pair) {
         var opt = document.createElement('option');
@@ -762,17 +926,15 @@
         sel.appendChild(opt);
       });
 
-      li.appendChild(grip); li.appendChild(dot); li.appendChild(name); li.appendChild(slugTag); li.appendChild(sel);
+      li.appendChild(pos); li.appendChild(name); li.appendChild(sel);
       ['up', 'down', 'remove'].forEach(function (action) {
         var b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('data-action', action);
-        b.className = 'p-2 rounded-xl hover:bg-white border border-transparent hover:border-slate-200 transition-all ' +
-          (action === 'remove' ? 'hover:border-rose-100 text-slate-400 hover:text-rose-600' : 'text-slate-400 hover:text-black');
+        b.className = 'mg-icon-btn' + (action === 'remove' ? ' is-danger' : '');
         b.title = action === 'up' ? 'Move up' : action === 'down' ? 'Move down' : 'Remove tab';
-        b.innerHTML = action === 'up' ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>'
-          : action === 'down' ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>'
-          : '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
+        b.setAttribute('aria-label', b.title + ': ' + label);
+        b.innerHTML = ICONS[action];
         li.appendChild(b);
       });
       return li;
@@ -809,4 +971,3 @@
   })();
 </script>
 {% endblock %}
-

@@ -1,0 +1,185 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Your Free Edit — Skillifly{% endblock %}
+{% block meta_description %}Use the free edit the Skillifly team gave you with any editor on Skillifly.{% endblock %}
+
+{% block ambient_orbs %}{% endblock %}
+
+{% block extra_head %}
+<meta name="robots" content="noindex, nofollow" />
+<script defer src="{% static 'js/vendor/lucide.min.js' %}"></script>
+{% include "dashboard/_dash_system.html" %}
+{% include "dashboard/_client_hub_styles.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="dash ch mx-auto w-full max-w-6xl px-4 sm:px-6 pt-8 sm:pt-10 pb-20">
+  <a href="{% url 'client_dashboard' %}" class="ch-back"><i data-lucide="arrow-left"></i> Dashboard</a>
+
+  <header class="ch-head reveal" style="--d:0ms">
+    <div class="min-w-0">
+      <p class="sf-cap mb-1.5" style="color:#b45309">Free edit</p>
+      <h1>{% if free_edits_left %}One edit, on us.{% else %}Your free edits{% endif %}</h1>
+      <p class="ch-lede">
+        {% if free_edits_left %}
+        The Skillifly team gave you {% if free_edits_left == 1 %}a free edit{% else %}{{ free_edits_left }} free edits{% endif %}.
+        Use it with any editor on Skillifly: you choose who, we cover the cost.{% if free_edit_expires %} Use it by <b>{{ free_edit_expires|date:"j M Y" }}</b>.{% endif %}
+        {% else %}
+        Free edits are gifts from the Skillifly team. When you get one, it shows up here and on your dashboard.
+        {% endif %}
+      </p>
+    </div>
+  </header>
+
+  {% if free_edits_left %}
+  <div class="ch-split">
+    <form method="post" class="sf-card ch-form reveal" style="--d:60ms" novalidate>
+      {% csrf_token %}
+      {% if errors %}<div class="ch-errbox" role="alert">Please fix the highlighted fields below.</div>{% endif %}
+
+      <fieldset class="ch-fs">
+        <legend><i>1</i> Choose your editor</legend>
+        <div class="ch-pick" role="radiogroup" aria-label="Editors">
+          {% for e in editors %}
+          <label class="ch-opt">
+            <input type="radio" name="editor" value="{{ e.username }}" {% if e.username == chosen_editor %}checked{% endif %}>
+            <span class="ch-ava ch-ava-lg" aria-hidden="true">{% if e.avatar %}<img src="{{ e.avatar }}" alt="" loading="lazy">{% else %}{{ e.initial }}{% endif %}</span>
+            <span class="ch-opt-main">
+              <b dir="auto">{{ e.name }}</b>
+              <small>{% if e.avg_rating %}★ {{ e.avg_rating }} · {{ e.rating_count }} review{{ e.rating_count|pluralize }}{% else %}New on Skillifly{% endif %}</small>
+              <a class="ch-opt-watch" href="{% url 'client_videos' %}?editor={{ e.username|urlencode }}" target="_blank" rel="noopener">Watch their work ↗</a>
+            </span>
+            <span class="ch-opt-tick" aria-hidden="true"><i data-lucide="check"></i></span>
+          </label>
+          {% endfor %}
+        </div>
+        <p class="ch-or">or</p>
+        <label class="ch-label" for="fe-handle" style="font-size:13.5px">Someone else on Skillifly? Type their username</label>
+        <div class="ch-at"><span>@</span><input id="fe-handle" class="ch-input" type="text" name="editor_handle" value="{{ chosen_handle }}" placeholder="username" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr"></div>
+        <p class="ch-help">It's the part after skillifly.cloud/ in their portfolio link. A username here wins over the list above.</p>
+        {% if errors.editor %}<p class="ch-err">{{ errors.editor }}</p>{% endif %}
+      </fieldset>
+
+      <fieldset class="ch-fs">
+        <legend><i>2</i> What kind of video?</legend>
+        <div class="ch-formats" role="radiogroup" aria-label="Video format">
+          <label class="ch-opt">
+            <input type="radio" name="video_format" value="reel" {% if posted.video_format == 'reel' %}checked{% endif %}>
+            <span class="sf-chip tint-fuchsia" aria-hidden="true"><i data-lucide="smartphone"></i></span>
+            <span class="ch-opt-main"><b>Reel / Short</b><small style="white-space:normal">Vertical video for Reels, TikTok and YouTube Shorts</small></span>
+            <span class="ch-opt-tick" aria-hidden="true"><i data-lucide="check"></i></span>
+          </label>
+          <label class="ch-opt">
+            <input type="radio" name="video_format" value="long" {% if posted.video_format == 'long' %}checked{% endif %}>
+            <span class="sf-chip tint-blue" aria-hidden="true"><i data-lucide="monitor-play"></i></span>
+            <span class="ch-opt-main"><b>Long video</b><small style="white-space:normal">Horizontal video for YouTube, ads, courses and more</small></span>
+            <span class="ch-opt-tick" aria-hidden="true"><i data-lucide="check"></i></span>
+          </label>
+        </div>
+        {% if errors.video_format %}<p class="ch-err">{{ errors.video_format }}</p>{% endif %}
+      </fieldset>
+
+      <div class="ch-fs">
+        <label class="ch-label" for="fe-brief"><i>3</i> Your brief</label>
+        <textarea id="fe-brief" name="brief" class="ch-input{% if errors.brief %} is-bad{% endif %}" maxlength="4000" required dir="auto"
+          placeholder="What is the video about? Who is it for? How long should it be? Any videos you'd like it to feel like?">{{ posted.brief }}</textarea>
+        {% if errors.brief %}<p class="ch-err">{{ errors.brief }}</p>{% else %}<p class="ch-help">A few clear lines are enough. The editor works from this.</p>{% endif %}
+      </div>
+
+      <div class="ch-fs">
+        <label class="ch-label" for="fe-footage"><i>4</i> Your footage <span style="font-weight:600;color:#94a3b8">(optional)</span></label>
+        <input id="fe-footage" type="url" name="footage_url" class="ch-input{% if errors.footage_url %} is-bad{% endif %}" value="{{ posted.footage_url }}" placeholder="https://drive.google.com/…" dir="ltr" inputmode="url">
+        {% if errors.footage_url %}<p class="ch-err">{{ errors.footage_url }}</p>{% else %}<p class="ch-help">A Google Drive, Dropbox or WeTransfer link. You can also send it later.</p>{% endif %}
+      </div>
+
+      <div class="ch-submit">
+        <button type="submit" class="btn-primary btn-sm"><i data-lucide="send" class="!h-4 !w-4"></i> Send my request</button>
+        <p>The Skillifly team checks your request and confirms the details with you and the editor before work starts.</p>
+      </div>
+    </form>
+
+    <aside class="grid gap-6 content-start">
+      <section class="sf-card reveal" style="--d:120ms" aria-labelledby="fe-how">
+        <div class="ch-card-h"><h2 id="fe-how">How it works</h2></div>
+        <ol class="ch-how">
+          <li><b>Pick an editor</b>Anyone on Skillifly. Watch their videos first so the style fits.</li>
+          <li><b>Send your brief</b>Tell us what you need and share your footage.</li>
+          <li><b>We arrange it</b>Our team confirms with the editor and gets the edit started.</li>
+          <li><b>Get your video</b>Follow progress here. Then rate the editor.</li>
+        </ol>
+      </section>
+      <a href="{% url 'client_videos' %}" class="sf-card sf-hover ch-goal reveal" style="--d:160ms;min-height:0">
+        <span class="sf-chip tint-violet"><i data-lucide="play"></i></span>
+        <span><b>Not sure who to pick?</b></span>
+        <small style="margin-top:0">Explore editing styles first</small>
+      </a>
+    </aside>
+  </div>
+  {% else %}
+  <div class="sf-empty reveal" style="--d:60ms">
+    <i data-lucide="gift"></i>
+    <span>
+      {% if history %}You've used your free edit{{ history|length|pluralize }}. Follow {{ history|length|pluralize:"it,them" }} below.{% else %}You don't have a free edit right now. Meanwhile, explore editors and contact one directly.{% endif %}
+      {% if expired_count %}<br>{{ expired_count }} free edit{{ expired_count|pluralize }} expired before {{ expired_count|pluralize:"it was,they were" }} used.{% endif %}
+      <a class="ch-link" href="{% url 'client_videos' %}">Explore videos</a>
+    </span>
+  </div>
+  {% endif %}
+
+  {% if history %}
+  <section id="requests" class="sf-card ch-sec overflow-hidden reveal" style="--d:180ms" aria-labelledby="fe-requests">
+    <div class="ch-card-h"><h2 id="fe-requests">Your requests</h2></div>
+    {% for g in history %}
+    <div class="ch-job">
+      <div class="ch-job-top">
+        <strong>{% if g.editor %}With {{ g.editor_name }}{% else %}Free edit{% endif %}</strong>
+        <span>{% if g.editor %}@{{ g.editor.username }} · {% endif %}{% if g.video_format %}{{ g.get_video_format_display }} · {% endif %}{% if g.requested_at %}sent {{ g.requested_at|date:"j M Y" }}{% endif %}</span>
+        <span class="sf-pill {% if g.status == 'delivered' %}pill-active{% elif g.status == 'cancelled' %}pill-expired{% else %}pill-warn{% endif %}" style="margin-inline-start:auto">{{ g.get_status_display }}</span>
+      </div>
+      {% if g.status != 'cancelled' %}
+      <ol class="ch-steps" aria-label="Progress">
+        {% for step in g.steps %}<li class="{% if step.done %}is-done{% endif %}{% if step.current %} is-current{% endif %}">{{ step.label }}</li>{% endfor %}
+      </ol>
+      {% endif %}
+      {% if g.brief %}<p class="ch-brief" dir="auto">{{ g.brief|truncatechars:300 }}</p>{% endif %}
+      <div class="flex flex-wrap items-center gap-3 mt-3">
+        {% if g.delivered_url %}<a class="btn-primary btn-sm" href="{{ g.delivered_url }}" target="_blank" rel="noopener noreferrer"><i data-lucide="play" class="!h-4 !w-4"></i> Watch your video</a>{% endif %}
+        {% if g.status == 'delivered' and g.editor %}<a class="btn-ghost btn-sm" href="{% url 'client_review' g.editor.username %}"><i data-lucide="star" class="!h-4 !w-4"></i> Rate {{ g.editor_name }}</a>{% endif %}
+        {% if g.status == 'requested' %}
+        <form method="post" onsubmit="return confirm('Withdraw this request? The free edit goes back to your account.');">
+          {% csrf_token %}<input type="hidden" name="action" value="withdraw"><input type="hidden" name="id" value="{{ g.id }}">
+          <button type="submit" class="btn-ghost btn-sm"><i data-lucide="undo-2" class="!h-4 !w-4"></i> Withdraw request</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    function ready(fn) { if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
+    ready(function () {
+      if (window.lucide) {
+        try { window.lucide.createIcons({ attrs: { 'stroke-width': 1.75 } }); } catch (e) { window.lucide.createIcons(); }
+      }
+      // Scroll the editor list (not the page) to a preselected editor.
+      var picked = document.querySelector('.ch-pick input:checked');
+      if (picked) { var list = picked.closest('.ch-pick'); list.scrollTop = picked.closest('.ch-opt').offsetTop - list.offsetTop - 8; }
+      // Typing a username clears the list choice so it's clear which one is sent.
+      var handle = document.getElementById('fe-handle');
+      if (handle) handle.addEventListener('input', function () {
+        if (handle.value.trim()) document.querySelectorAll('.ch-pick input').forEach(function (r) { r.checked = false; });
+      });
+      document.querySelectorAll('.ch-pick input').forEach(function (r) {
+        r.addEventListener('change', function () { if (handle) handle.value = ''; });
+      });
+    });
+  })();
+</script>
+{% endblock %}

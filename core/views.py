@@ -20,7 +20,7 @@ from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
 from django.http import JsonResponse, HttpResponseForbidden
 from django.views.decorators.http import require_GET, require_POST
-from .models import Theme, Category, Profile, PersonalInfo, Experience, Education, Skill, Project, Link, CustomUser, UserAccount, UserPayment, Review, ClientReview, Showcase, SEOSettings, ManualPayment, Creator, ProjectCategory, EmailOTP, School, SchoolStudent, SchoolVideoRating, SchoolVideoComment, SchoolStudentRating, SiteSettings, Video
+from .models import Theme, Category, Profile, PersonalInfo, Experience, Education, Skill, Project, Link, CustomUser, UserAccount, UserPayment, Review, ClientReview, Showcase, SEOSettings, ManualPayment, Creator, ProjectCategory, EmailOTP, School, SchoolStudent, SchoolVideoRating, SchoolVideoComment, SchoolStudentRating, SiteSettings, Video, FreeEdit, ActivationEvent, ClientService
 from .forms import RegisterForm, LoginForm, ReviewForm, ClientReviewForm, ReviewAvatarForm, SEOSettingsForm, ClientRegisterForm, SchoolAdminRegisterForm, ChooseSchoolForm
 import random
 from django.core.mail import send_mail
@@ -2551,9 +2551,120 @@ def arabic_client_dashboard_view(request):
     """Arabic twin of the client dashboard."""
     if not _is_client_account(request.user):
         return redirect('arabic_dashboard')
-    context = _client_dashboard_context(request)
+    context = _client_dashboard_context(request, arabic=True)
     context['is_arabic_page'] = True
     return render(request, 'dashboard/arabic_client_dashboard.html', context)
+
+
+@login_required
+def client_videos_view(request):
+    """Explore editing styles: real videos from Skillifly editors, filterable by format and style."""
+    if not _is_client_account(request.user):
+        return redirect('dashboard')
+    return render(request, 'dashboard/client_videos.html', _client_videos_context(request))
+
+
+@login_required(login_url='arabic_signin')
+def arabic_client_videos_view(request):
+    """Arabic twin of the video explorer."""
+    if not _is_client_account(request.user):
+        return redirect('arabic_dashboard')
+    context = _client_videos_context(request, arabic=True)
+    context['is_arabic_page'] = True
+    return render(request, 'dashboard/arabic_client_videos.html', context)
+
+
+@login_required
+@require_POST
+def client_request_service_notify(request):
+    """Join the waiting list for "Request a service" (coming soon). Recorded once per client."""
+    from core import activation
+    arabic = request.POST.get('lang') == 'ar'
+    target = 'arabic_client_dashboard' if arabic else 'client_dashboard'
+    if not _is_client_account(request.user):
+        return redirect('arabic_dashboard' if arabic else 'dashboard')
+    if not ActivationEvent.objects.filter(user=request.user, name='service_request_interest').exists():
+        activation.track(request.user, 'service_request_interest')
+    messages.success(request, 'تمام، سنبلغك أول ما تصبح الخدمة متاحة. +10 نقاط في مكافآتك.' if arabic
+                     else "You're on the list, and +10 points went to your rewards. We'll tell you the moment it's live.")
+    return redirect(reverse(target) + '#request-service')
+
+
+def _client_rewards(request, arabic=False):
+    """GET shows Skillifly Rewards; POST claims points for a service the client finished with an editor."""
+    from core import client_hub as ch, rewards
+
+    page_name = 'arabic_client_rewards' if arabic else 'client_rewards'
+    errors, posted = {}, {}
+    if request.method == 'POST':
+        posted = {k: request.POST.get(k, '').strip() for k in ('editor_handle', 'title', 'amount')}
+        editor = ch.find_editor(posted['editor_handle'])
+        if editor is None:
+            errors['editor_handle'] = ('اكتب اسم المستخدم الخاص بمحرر على سكيليفلاي.' if arabic
+                                       else 'Type the username of an editor on Skillifly.')
+        if len(posted['title']) < 5:
+            errors['title'] = 'اكتب ما الذي نفّذه المحرر لك.' if arabic else 'Say what the editor made for you.'
+        amount = None
+        if posted['amount']:
+            digits = posted['amount'].replace(',', '')
+            if digits.isdigit() and int(digits) < 10_000_000:
+                amount = int(digits)
+            else:
+                errors['amount'] = 'اكتب المبلغ بالأرقام فقط.' if arabic else 'Numbers only, please.'
+        if ClientService.objects.filter(client=request.user, status='pending').count() >= 3:
+            errors['limit'] = ('لديك 3 طلبات قيد المراجعة. انتظر حتى نؤكدها.' if arabic
+                               else 'You have 3 claims waiting. We will confirm them first.')
+        if not errors:
+            ClientService.objects.create(client=request.user, editor=editor, title=posted['title'][:200],
+                                         amount=amount, status='pending', logged_by=request.user)
+            messages.success(request, 'وصلنا! سنضيف النقاط بعد التأكد من الخدمة مع المحرر.' if arabic
+                             else "Got it! We'll add the points once we confirm the service with the editor.")
+            return redirect(reverse(page_name) + '#history')
+
+    rewards.sync(request.user)
+    claims = list(ClientService.objects.filter(client=request.user).exclude(status='confirmed')
+                  .select_related('editor').order_by('-created_at')[:10])
+    return render(request, 'dashboard/arabic_client_rewards.html' if arabic else 'dashboard/client_rewards.html', {
+        'rw': rewards.summary(request.user, arabic),
+        'history': rewards.ledger(request.user, arabic)[:30],
+        'claims': claims,
+        'errors': errors,
+        'posted': posted,
+        'points_per_service': rewards.POINTS_PER_SERVICE,
+        'is_arabic_page': arabic,
+    }, status=400 if errors else 200)
+
+
+@login_required
+def client_rewards_view(request):
+    """Skillifly Rewards: points, "3 services, the 3rd on us", tiers and badges."""
+    if not _is_client_account(request.user):
+        return redirect('dashboard')
+    return _client_rewards(request)
+
+
+@login_required(login_url='arabic_signin')
+def arabic_client_rewards_view(request):
+    """Arabic twin of Skillifly Rewards."""
+    if not _is_client_account(request.user):
+        return redirect('arabic_dashboard')
+    return _client_rewards(request, arabic=True)
+
+
+@login_required
+def client_free_edit_view(request):
+    """Spend a free edit from the Skillifly team on any editor, and follow its progress."""
+    if not _is_client_account(request.user):
+        return redirect('dashboard')
+    return _client_free_edit(request)
+
+
+@login_required(login_url='arabic_signin')
+def arabic_client_free_edit_view(request):
+    """Arabic twin of the free-edit page."""
+    if not _is_client_account(request.user):
+        return redirect('arabic_dashboard')
+    return _client_free_edit(request, arabic=True)
 
 
 @login_required
@@ -2812,27 +2923,257 @@ def _client_reviews_context(request):
     }
 
 
-def _client_dashboard_context(request):
+def _client_editor_cards(arabic=False):
+    """Showcased editors, best rated first, with what the client pages show beside their videos."""
+    from core import client_hub as ch
+    cards = ch.editor_extras(_build_editor_cards(_showcased_editors()))
+    cards.sort(key=_by_rating)
+    return cards
+
+
+def _client_free_edit_summary(user, arabic=False):
+    """Free edits the client can spend now, plus the jobs already under way."""
+    from core import client_hub as ch
+    usable = list(ch.usable_free_edits(user))
+    active = list(
+        FreeEdit.objects.filter(client=user, status__in=('requested', 'in_progress', 'delivered'))
+        .select_related('editor', 'editor__personal_info')
+        .order_by('-requested_at')[:3]
+    )
+    for g in active:
+        g.steps = ch.progress_steps(g, arabic)
+        g.editor_name = _person_name(g.editor) if g.editor else ''
+    return {
+        'free_edits_left': len(usable),
+        'free_edit_is_reward': any(g.source == 'loyalty' for g in usable),
+        'free_edit_expires': next((g.expires_at for g in usable if g.expires_at), None),
+        'free_edit_jobs': active,
+    }
+
+
+def _person_name(user):
+    info = getattr(user, 'personal_info', None)
+    return (info.full_name if info and info.full_name else '') or user.get_full_name() or user.username
+
+
+def _client_dashboard_context(request, arabic=False):
+    from core import client_hub as ch, rewards
+    rewards.sync(request.user)
     reviews = ClientReview.objects.filter(reviewer=request.user)
     recent_reviews = list(
         reviews.select_related('user', 'user__personal_info').order_by('-created_at')[:3]
     )
     given_avg = reviews.aggregate(avg=Avg('rating'))['avg']
-    editors_count = _showcased_editors().count()
-    rated_count = (
-        ClientReview.objects
-        .filter(user_id__in=_showcased_editors().values('profile__user_id'))
-        .aggregate(n=Count('user_id', distinct=True))['n'] or 0
-    )
+    cards = _client_editor_cards(arabic)
+    feed = ch.video_feed(cards, arabic)
+    reel_count = sum(1 for v in feed if v['format'] == 'reel')
+    with_thumb = [v for v in feed if v['thumb']]
+    # Hero collage: one vertical video and two horizontal ones, from different editors where possible.
+    hero = ([v for v in with_thumb if v['format'] == 'reel'][:1]
+            + [v for v in with_thumb if v['format'] == 'long'][:2])
+    # The dashboard is a shop window: only videos with a real thumbnail, one per editor first
+    # (feed is already dealt one editor at a time, best rated first).
+    spotlight, seen = [], set()
+    for v in with_thumb:
+        if v['editor']['username'] not in seen:
+            seen.add(v['editor']['username'])
+            spotlight.append(v)
+    spotlight += [v for v in with_thumb if v not in spotlight]
+    spotlight = spotlight[:8] or feed[:8]
     return {
+        'rw': rewards.summary(request.user, arabic),
+        'hero_videos': hero,
+        'editor_faces': [c for c in cards if c['avatar']][:4],
+        'service_waitlisted': ActivationEvent.objects.filter(
+            user=request.user, name='service_request_interest').exists(),
         'reviews_count': reviews.count(),
         'reviewed_editors_count': reviews.values('user_id').distinct().count(),
         'avg_rating_given': round(float(given_avg), 1) if given_avg else None,
         'recent_reviews': recent_reviews,
-        'featured_editors': _top_rated_editor_cards(3),
-        'editors_count': editors_count,
-        'rated_count': rated_count,
+        'featured_editors': cards[:5],
+        'editors_count': len(cards),
+        'rated_count': sum(1 for c in cards if c['avg_rating']),
+        'videos_count': len(feed),
+        'reel_count': reel_count,
+        'long_count': len(feed) - reel_count,
+        'top_styles': ch.style_counts(feed, arabic)[:4],
+        'spotlight_videos': spotlight,
+        'player_videos': _player_payload(spotlight + [v for v in hero if v not in spotlight], request.user, arabic),
+        **_client_free_edit_summary(request.user, arabic),
     }
+
+
+def _player_payload(videos, user, arabic=False):
+    """What the video player modal needs for each card on the page (rendered with json_script)."""
+    from core import client_hub as ch
+    can_free_edit = ch.usable_free_edits(user).exists()
+    explore = reverse('arabic_client_videos' if arabic else 'client_videos')
+    free_edit = reverse('arabic_client_free_edit' if arabic else 'client_free_edit')
+    out = {}
+    for v in videos:
+        e = v['editor']
+        out[str(v['id'])] = {
+            'title': v['title'],
+            'format': v['format'],
+            'styles': v['style_labels'],
+            'embed': v['embed'],
+            'link': v['link'],
+            'thumb': v['thumb'],
+            'editor': {
+                'name': e['name'],
+                'username': e['username'],
+                'avatar': e['avatar'],
+                'initial': e['initial'],
+                'rating': e['avg_rating'],
+                'reviews': e['rating_count'],
+                'portfolio': e['portfolio_url'],
+                'hire': e['booking_url'] or '',
+                'more': explore + '?' + urlencode({'editor': e['username']}),
+                'free_edit': (free_edit + '?' + urlencode({'editor': e['username']})) if can_free_edit else '',
+            },
+        }
+    return out
+
+
+def _client_videos_context(request, arabic=False):
+    """The video explorer: every showcased editor's work, filtered by format, style and editor."""
+    from django.core.paginator import Paginator
+    from core import client_hub as ch
+
+    fmt = request.GET.get('format', '')
+    fmt = fmt if fmt in ch.FORMATS else ''
+    style = request.GET.get('style', '')
+    style = style if style in ch.STYLE_KEYS else ''
+    editor = request.GET.get('editor', '').strip()
+
+    cards = _client_editor_cards(arabic)
+    editor_card = next((c for c in cards if c['username'] == editor), None)
+    if editor_card is None:
+        editor = ''
+    feed = ch.video_feed(cards, arabic)
+
+    def link(**changes):
+        params = {'format': fmt, 'style': style, 'editor': editor, **changes}
+        query = urlencode({k: v for k, v in params.items() if v})
+        return '?' + query if query else '?'
+
+    format_tabs = [
+        {'key': key, 'count': len(ch.filter_feed(feed, key, style, editor)), 'href': link(format=key), 'on': fmt == key}
+        for key in ('', 'reel', 'long')
+    ]
+    in_format = ch.filter_feed(feed, fmt, '', editor)
+    style_chips = [{'key': '', 'label': '', 'icon': 'layout-grid', 'count': len(in_format),
+                    'href': link(style=''), 'on': not style}]
+    for s in ch.style_counts(in_format, arabic):
+        style_chips.append({**s, 'href': link(style=s['key']), 'on': style == s['key']})
+    if style and not any(c['on'] for c in style_chips):
+        style = ''
+        style_chips[0]['on'] = True
+
+    shown = ch.filter_feed(in_format, '', style)
+    page = Paginator(shown, ch.PAGE_SIZE).get_page(request.GET.get('page'))
+    return {
+        'videos': page.object_list,
+        'page': page,
+        'prev_href': link(page=page.previous_page_number()) if page.has_previous() else '',
+        'next_href': link(page=page.next_page_number()) if page.has_next() else '',
+        'shown_count': len(shown),
+        'videos_count': len(feed),
+        'editors_count': len(cards),
+        'f_format': fmt,
+        'f_style': style,
+        'f_style_label': ch.style_label(style, arabic) if style else '',
+        'editor_card': editor_card,
+        'clear_editor_href': link(editor=''),
+        'clear_all_href': '?',
+        'format_tabs': format_tabs,
+        'style_chips': style_chips,
+        'player_videos': _player_payload(page.object_list, request.user, arabic),
+        'free_edits_left': ch.usable_free_edits(request.user).count(),
+    }
+
+
+def _http_url(value):
+    """``value`` when it is a valid http(s) URL, else ''. Guards links we render back to people."""
+    from django.core.validators import URLValidator
+    from django.core.exceptions import ValidationError
+    value = (value or '').strip()
+    if not value:
+        return ''
+    try:
+        URLValidator(schemes=['http', 'https'])(value)
+    except ValidationError:
+        return ''
+    return value
+
+
+def _client_free_edit(request, arabic=False):
+    """GET shows the free-edit page; POST spends a free edit or withdraws a request."""
+    from core import client_hub as ch
+
+    page_name = 'arabic_client_free_edit' if arabic else 'client_free_edit'
+    template = 'dashboard/arabic_client_free_edit.html' if arabic else 'dashboard/client_free_edit.html'
+    errors, posted = {}, {}
+
+    if request.method == 'POST':
+        if request.POST.get('action') == 'withdraw':
+            if ch.withdraw(request.user, request.POST.get('id')):
+                messages.success(request, 'سحبنا طلبك، والتعديل المجاني رجع لرصيدك.' if arabic
+                                 else 'Request withdrawn. The free edit is back in your account.')
+            return redirect(page_name)
+
+        posted = {k: request.POST.get(k, '').strip() for k in ('editor', 'editor_handle', 'video_format', 'brief', 'footage_url')}
+        handle = posted['editor_handle'] or posted['editor']
+        editor = ch.find_editor(handle)
+        if editor is None:
+            errors['editor'] = ('اختر محررًا، أو اكتب اسم مستخدم محرر موجود على سكيليفلاي.' if arabic
+                                else 'Pick an editor, or type the username of an editor on Skillifly.')
+        if posted['video_format'] not in ch.FORMATS:
+            errors['video_format'] = 'اختر نوع الفيديو.' if arabic else 'Choose the kind of video.'
+        if len(posted['brief']) < ch.BRIEF_MIN:
+            errors['brief'] = (f'اكتب {ch.BRIEF_MIN} حرفًا على الأقل: ما الفيديو، ولمن، وما المطلوب منه.' if arabic
+                               else f'Write at least {ch.BRIEF_MIN} characters: what the video is, who it is for, and what it should do.')
+        footage = _http_url(posted['footage_url'])
+        if posted['footage_url'] and not footage:
+            errors['footage_url'] = ('الصق رابطًا كاملًا يبدأ بـ https://' if arabic
+                                     else 'Paste a full link that starts with https://')
+        if not errors:
+            grant = ch.redeem(request.user, editor, posted['video_format'], posted['brief'][:4000], footage)
+            if grant is None:
+                messages.error(request, 'ليس لديك تعديل مجاني متاح الآن.' if arabic
+                               else 'You have no free edit left to use.')
+            else:
+                messages.success(request, f'تم إرسال طلبك مع @{editor.username}. فريق سكيليفلاي سيتواصل معك قريبًا.' if arabic
+                                 else f'Request sent for @{editor.username}. The Skillifly team will be in touch shortly.')
+            return redirect(reverse(page_name) + '#requests')
+
+    usable = list(ch.usable_free_edits(request.user))
+    history = list(
+        FreeEdit.objects.filter(client=request.user).exclude(status='available')
+        .select_related('editor', 'editor__personal_info').order_by('-updated_at')
+    )
+    expired = [g for g in FreeEdit.objects.filter(client=request.user, status='available') if g.is_expired]
+    for g in history:
+        g.steps = ch.progress_steps(g, arabic)
+        g.editor_name = _person_name(g.editor) if g.editor else ''
+        g.status_ar = ch.STATUS_AR.get(g.status, g.status)
+
+    cards = _client_editor_cards(arabic)
+    chosen = posted.get('editor_handle') or posted.get('editor') or request.GET.get('editor', '').strip().lstrip('@')
+    listed = {c['username'] for c in cards}
+    return render(request, template, {
+        'free_edits_left': len(usable),
+        'free_edit_expires': next((g.expires_at for g in usable if g.expires_at), None),
+        'history': history,
+        'expired_count': len(expired),
+        'editors': cards,
+        'chosen_editor': chosen if chosen in listed else '',
+        'chosen_handle': chosen if chosen and chosen not in listed else '',
+        'posted': posted,
+        'errors': errors,
+        'brief_min': ch.BRIEF_MIN,
+        'is_arabic_page': arabic,
+    }, status=400 if errors else 200)
 
 
 # ------------------------------------------------------------------
@@ -2961,6 +3302,11 @@ def _top_rated_editor_cards(limit=3):
 _HIRE_SORTS = ('rating', 'views')
 
 
+def _by_rating(card):
+    """Sort key: rated editors first, best rated first, then most reviewed."""
+    return (0 if card['avg_rating'] else 1, -(card['avg_rating'] or 0), -card['rating_count'], card['name'].lower())
+
+
 def _editor_directory_context(request, arabic=False):
     """Data behind the /hire/ page: the examples gallery plus client ratings.
 
@@ -2985,12 +3331,7 @@ def _editor_directory_context(request, arabic=False):
             c['name'].lower(),
         ))
     else:  # 'rating' — rated editors first, best rated first
-        cards.sort(key=lambda c: (
-            0 if c['avg_rating'] else 1,
-            -(c['avg_rating'] or 0),
-            -c['rating_count'],
-            c['name'].lower(),
-        ))
+        cards.sort(key=_by_rating)
 
     return {
         'editors': cards,
@@ -3787,7 +4128,46 @@ def manage_dashboard(request):
         .order_by('user__username')
     )
 
+    # Headline numbers + what is waiting: taken from Revenue insights so the hub always agrees with it.
+    from core import revenue_report
+    money = revenue_report.build_report('30')
+    kpis = {k['key']: k for k in money['kpis']}
+    pulse_links = {'revenue': reverse('revenue_report'), 'mrr': reverse('revenue_report'),
+                   'paying': reverse('revenue_report'), 'signup': reverse('admin_dashboard')}
+    pulse = []
+    for key in ('revenue', 'mrr', 'paying', 'signup'):
+        kpi = dict(kpis[key], href=pulse_links[key])
+        delta = kpi.get('delta')
+        if delta and delta['dir'] != 'flat':
+            kpi['tone'] = 'good' if (delta['dir'] == 'up') != bool(kpi.get('up_is_bad')) else 'bad'
+        pulse.append(kpi)
+
+    free_edits_waiting = (FreeEdit.objects.filter(status='requested').count()
+                          + ClientService.objects.filter(status='pending').count())
+    receipts, due = money['receipts'], money['upcoming']['next30']
+    attention = [
+        {'key': 'receipts', 'count': receipts['count'], 'title': 'Payment receipts to check',
+         'body': f'EGP {receipts["value_label"]} becomes revenue once approved.' if receipts['count']
+                 else 'Every InstaPay and Vodafone Cash receipt has been handled.',
+         'href': reverse('admin:core_manualpayment_changelist'), 'cta': 'Review receipts'},
+        {'key': 'renewals', 'count': due['count'], 'title': 'Renewals due in 30 days',
+         'body': (f'EGP {due["value_label"]} at stake'
+                  + (f', {due["quiet"]} of them quiet for {revenue_report.QUIET_DAYS}+ days.' if due['quiet'] else '.'))
+                 if due['count'] else 'No paid plan ends in the next 30 days.',
+         'href': reverse('revenue_report') + '#renewals', 'cta': 'See who'},
+        {'key': 'free_edits', 'count': free_edits_waiting, 'title': 'Free edits & service requests',
+         'body': 'Clients are waiting on the team to confirm or schedule.' if free_edits_waiting
+                 else 'No client request is waiting on the team.',
+         'href': reverse('manage_free_edits'), 'cta': 'Open queue'},
+    ]
+
+    hour = timezone.localtime().hour
     context = {
+        'greeting': 'Good morning' if hour < 12 else 'Good afternoon' if hour < 18 else 'Good evening',
+        'pulse': pulse,
+        'pulse_period': money['period'].label,
+        'attention': attention,
+        'attention_open': sum(1 for a in attention if a['count']),
         'discount_codes': discount_codes,
         'site_settings': site_settings,
         'discount_form': discount_form,
@@ -3810,6 +4190,9 @@ def manage_dashboard(request):
         'showcases': showcases,
         'showcase_candidates': showcase_candidates,
         'heard_about': survey.summary(),
+        'free_edits_waiting': free_edits_waiting,
+        'receipts_waiting': receipts['count'],
+        'active_codes': sum(1 for c in discount_codes if c.is_active),
     }
     return render(request, 'core/manage.html', context)
 
@@ -3955,6 +4338,131 @@ def manage_user_journey(request, user_id):
     }
     context.pop('events')
     return render(request, 'core/manage_user_journey.html', context)
+
+
+_FREE_EDIT_TABS = [('', 'All'), ('requested', 'Needs action'), ('available', 'Unused'),
+                   ('in_progress', 'In progress'), ('delivered', 'Delivered'), ('cancelled', 'Cancelled')]
+_FREE_EDIT_ACTION_DONE = {
+    'revoke': 'Free edit revoked.', 'start': 'Marked as in progress.', 'deliver': 'Marked as delivered.',
+    'return': 'Request sent back: the client can choose again.', 'cancel': 'Free edit cancelled.',
+    'restore': 'Free edit restored: the client can use it again.',
+}
+
+
+@user_passes_test(lambda u: u.is_superuser)
+def manage_free_edits(request):
+    """Grant clients a free edit they can use with any editor, run the requests they send, and run Rewards."""
+    from core import client_hub as ch, rewards
+
+    status = request.GET.get('status', '')
+    status = status if status in dict(_FREE_EDIT_TABS) else ''
+    back = reverse('manage_free_edits') + (f'?status={status}' if status else '')
+
+    if request.method == 'POST':
+        action = request.POST.get('action', '')
+        if action == 'grant':
+            handle = request.POST.get('client', '').strip().lstrip('@')
+            client = (CustomUser.objects.filter(Q(username__iexact=handle) | Q(email__iexact=handle))
+                      .select_related('user_account').first() if handle else None)
+            try:
+                count = int(request.POST.get('count') or 1)
+            except ValueError:
+                count = 1
+            days = request.POST.get('days', '')
+            days = int(days) if days in ('30', '60', '90') else None
+            if client is None:
+                messages.error(request, 'No user matches that username or email.')
+            elif not ch.is_client(client):
+                messages.error(request, f'@{client.username} is not a client account. Free edits are used from the client dashboard.')
+            else:
+                rows = ch.grant(client, request.user, count, days, request.POST.get('note', '').strip())
+                messages.success(request, f'Granted {len(rows)} free edit{"s" if len(rows) != 1 else ""} to @{client.username}.')
+            return redirect(back)
+
+        if action == 'log_service':
+            handle = request.POST.get('client', '').strip().lstrip('@')
+            client = (CustomUser.objects.filter(Q(username__iexact=handle) | Q(email__iexact=handle))
+                      .select_related('user_account').first() if handle else None)
+            editor_handle = request.POST.get('editor', '').strip()
+            editor = ch.find_editor(editor_handle) if editor_handle else None
+            title = request.POST.get('title', '').strip()[:200]
+            amount = request.POST.get('amount', '').replace(',', '').strip()
+            if client is None or not ch.is_client(client):
+                messages.error(request, 'Services can only be logged for a client account.')
+            elif editor_handle and editor is None:
+                messages.error(request, f'No editor called @{editor_handle.lstrip("@")}.')
+            elif len(title) < 3:
+                messages.error(request, 'Say what the service was.')
+            else:
+                service = ClientService.objects.create(
+                    client=client, editor=editor, title=title, logged_by=request.user,
+                    amount=int(amount) if amount.isdigit() and int(amount) < 10_000_000 else None)
+                unlocked = rewards.confirm(service, request.user)
+                messages.success(request, f'Logged for @{client.username}: {rewards.total_points(client)} points now.'
+                                 + (' They unlocked a free service.' if unlocked else ''))
+            return redirect(back)
+
+        if action in ('confirm_service', 'reject_service'):
+            service = get_object_or_404(ClientService, pk=request.POST.get('id') or 0, status='pending')
+            if action == 'confirm_service':
+                unlocked = rewards.confirm(service, request.user)
+                messages.success(request, f'Confirmed: +{rewards.POINTS_PER_SERVICE} points for @{service.client.username}.'
+                                 + (' They unlocked a free service.' if unlocked else ''))
+            else:
+                service.status = 'rejected'
+                service.save(update_fields=['status'])
+                messages.success(request, f'Claim from @{service.client.username} marked as not confirmed.')
+            return redirect(back)
+
+        grant = get_object_or_404(FreeEdit, pk=request.POST.get('id') or 0)
+        delivered_url = _http_url(request.POST.get('delivered_url', ''))
+        if action == 'deliver' and request.POST.get('delivered_url', '').strip() and not delivered_url:
+            messages.error(request, 'The delivery link must be a full https:// link.')
+        elif ch.apply_action(grant, action, delivered_url):
+            messages.success(request, f'@{grant.client.username}: {_FREE_EDIT_ACTION_DONE[action]}')
+        else:
+            messages.error(request, 'That change is not possible from the current status.')
+        return redirect(back)
+
+    rows = FreeEdit.objects.select_related(
+        'client', 'client__personal_info', 'editor', 'editor__personal_info', 'granted_by')
+    counts = {key: 0 for key, _ in _FREE_EDIT_TABS}
+    for s, n in FreeEdit.objects.order_by().values_list('status').annotate(n=Count('id')):
+        counts[s] = n
+    counts[''] = sum(counts.values())
+    if status == 'requested':
+        listed = rows.filter(status='requested').order_by('requested_at')  # oldest request first
+    elif status:
+        listed = rows.filter(status=status).order_by('-updated_at')
+    else:  # requests waiting on the team first, then everything else newest first
+        from django.db.models import Case, IntegerField, When
+        listed = rows.order_by(Case(When(status='requested', then=0), default=1, output_field=IntegerField()),
+                               '-updated_at')
+    listed = list(listed[:300])
+    for g in listed:
+        g.client_name = _person_name(g.client)
+        g.editor_name = _person_name(g.editor) if g.editor else ''
+        g.actions = list(ch.TRANSITIONS.get(g.status, {}))
+    clients = (CustomUser.objects.filter(user_account__account_type='client')
+               .order_by('-date_joined').values_list('username', 'email')[:300])
+    return render(request, 'core/manage_free_edits.html', {
+        'rows': listed,
+        'tabs': [{'key': k, 'label': lbl, 'count': counts.get(k, 0), 'on': status == k,
+                  'href': reverse('manage_free_edits') + (f'?status={k}' if k else '')} for k, lbl in _FREE_EDIT_TABS],
+        'status': status,
+        'counts': counts,
+        'client_options': clients,
+        'pending_claims': list(ClientService.objects.filter(status='pending')
+                               .select_related('client', 'editor').order_by('created_at')[:100]),
+        'recent_services': list(ClientService.objects.filter(status='confirmed')
+                                .select_related('client', 'editor').order_by('-confirmed_at')[:15]),
+        'points_per_service': rewards.POINTS_PER_SERVICE,
+        'reward_at': rewards.REWARD_AT,
+        'service_waitlist': ActivationEvent.objects.filter(name='service_request_interest')
+                            .values('user_id').distinct().count(),
+        'prefill_client': request.GET.get('client', '').strip(),
+        'max_grant': ch.MAX_GRANT,
+    })
 
 
 def _journey_csv(subject, rows):

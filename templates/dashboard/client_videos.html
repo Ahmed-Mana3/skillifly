@@ -1,0 +1,112 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Explore Editing Styles — Skillifly{% endblock %}
+{% block meta_description %}Watch real videos from Skillifly editors, filter by format and editing style, and hire the editor behind the style you like.{% endblock %}
+
+{% block ambient_orbs %}{% endblock %}
+
+{% block extra_head %}
+<meta name="robots" content="noindex, nofollow" />
+<script defer src="{% static 'js/vendor/lucide.min.js' %}"></script>
+{% include "dashboard/_dash_system.html" %}
+{% include "dashboard/_client_hub_styles.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="dash ch mx-auto w-full max-w-7xl px-4 sm:px-6 pt-8 sm:pt-10 pb-20">
+  <a href="{% url 'client_dashboard' %}" class="ch-back"><i data-lucide="arrow-left"></i> Dashboard</a>
+
+  <header class="ch-head reveal" style="--d:0ms">
+    <div class="min-w-0">
+      <p class="sf-cap mb-1.5 !text-violet-600">Explore editing styles</p>
+      <h1>Watch the work. Hire the style.</h1>
+      <p class="ch-lede">{{ videos_count }} videos from {{ editors_count }} Skillifly editors. Filter by the kind of video you need, tap any video to watch it, and contact the editor whose style fits.</p>
+    </div>
+    <div class="ch-head-cta">
+      <a href="{% url 'hire_editors' %}" class="btn-ghost btn-sm"><i data-lucide="layout-grid" class="!h-4 !w-4"></i> Browse editors</a>
+    </div>
+  </header>
+
+  {% if free_edits_left %}
+  <div class="ch-gift-slim">
+    <i data-lucide="gift"></i>
+    <span>You have {% if free_edits_left == 1 %}a free edit{% else %}{{ free_edits_left }} free edits{% endif %}. Found a style you like? Use it with that editor.</span>
+    <a href="{% url 'client_free_edit' %}">Use my free edit</a>
+  </div>
+  {% endif %}
+
+  <nav class="ch-filters" aria-label="Filter videos">
+    <div class="ch-seg" role="list">
+      {% for t in format_tabs %}
+      <a role="listitem" href="{{ t.href }}" class="{% if t.on %}is-on{% endif %}" {% if t.on %}aria-current="true"{% endif %}>
+        {% if t.key == 'reel' %}<i data-lucide="smartphone"></i> Reels &amp; Shorts{% elif t.key == 'long' %}<i data-lucide="monitor-play"></i> Long videos{% else %}<i data-lucide="film"></i> All formats{% endif %}
+        <em>{{ t.count }}</em>
+      </a>
+      {% endfor %}
+    </div>
+    <div class="ch-chips" role="list" aria-label="Editing style">
+      {% for c in style_chips %}
+      <a role="listitem" href="{{ c.href }}" class="ch-chip{% if c.on %} is-on{% endif %}" {% if c.on %}aria-current="true"{% endif %}>
+        <i data-lucide="{{ c.icon }}"></i> {% if c.key %}{{ c.label }}{% else %}All styles{% endif %} <em>{{ c.count }}</em>
+      </a>
+      {% endfor %}
+    </div>
+  </nav>
+
+  {% if editor_card %}
+  <div class="sf-card ch-editor-bar">
+    <span class="ch-ava ch-ava-lg" aria-hidden="true">{% if editor_card.avatar %}<img src="{{ editor_card.avatar }}" alt="">{% else %}{{ editor_card.initial }}{% endif %}</span>
+    <div class="ch-ed-main">
+      <span class="sf-cap">Only showing videos by</span>
+      <span class="ch-ed-name" dir="auto">{{ editor_card.name }}</span>
+    </div>
+    <div class="ch-ed-act">
+      <a class="btn-ghost btn-sm" href="{{ editor_card.portfolio_url }}">View portfolio</a>
+      {% if editor_card.booking_url %}<a class="btn-primary btn-sm" href="{{ editor_card.booking_url }}" target="_blank" rel="noopener noreferrer">Contact</a>{% endif %}
+      <a class="btn-icon" href="{{ clear_editor_href }}" aria-label="Show every editor" title="Show every editor"><i data-lucide="x"></i></a>
+    </div>
+  </div>
+  {% endif %}
+
+  <p class="ch-count" aria-live="polite"><b>{{ shown_count }}</b> video{{ shown_count|pluralize }}{% if f_style_label %} · {{ f_style_label }}{% endif %}</p>
+
+  {% if videos %}
+  <div class="ch-vgrid{% if f_format == 'reel' %} ch-vgrid--reels{% endif %}">
+    {% for v in videos %}
+      {% include "dashboard/_client_video_card.html" with reel_label="Reel" long_label="Long video" play_label="Play" %}
+    {% endfor %}
+  </div>
+  {% if page.has_other_pages %}
+  <nav class="ch-pager" aria-label="Pages">
+    {% if prev_href %}<a class="btn-ghost btn-sm" href="{{ prev_href }}"><i data-lucide="arrow-left" class="!h-4 !w-4"></i> Previous</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if next_href %}<a class="btn-primary btn-sm" href="{{ next_href }}">Next <i data-lucide="arrow-right" class="!h-4 !w-4"></i></a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="sf-empty">
+    <i data-lucide="search-x"></i>
+    <span>No videos match these filters yet. <a class="ch-link" href="{{ clear_all_href }}">Show every video</a></span>
+  </div>
+  {% endif %}
+</div>
+
+{% include "dashboard/_client_player.html" with close_label="Close" hire_label="Contact this editor" portfolio_label="View portfolio" free_edit_label="Use my free edit with them" more_label="More from this editor" watch_label="Open original" reviews_word="reviews" review_word_one="review" no_rating_label="New on Skillifly, no reviews yet" reel_label="Reel" long_label="Long video" %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    function ready(fn) { if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
+    ready(function () {
+      if (window.lucide) {
+        try { window.lucide.createIcons({ attrs: { 'stroke-width': 1.75 } }); } catch (e) { window.lucide.createIcons(); }
+      }
+      // Keep the active style chip in view on phones, where the row scrolls sideways.
+      var on = document.querySelector('.ch-chip.is-on');
+      if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% comment %}
+One playable video card (client dashboard + explorer). Clicking it opens _client_player.html.
+Context: v (a client_hub.video_feed item), reel_label, long_label, play_label.
+{% endcomment %}
+<button type="button" class="ch-vcard" data-video="{{ v.id }}" aria-haspopup="dialog" aria-label="{{ play_label }}: {{ v.title }}">
+  <span class="ch-vthumb{% if v.format == 'reel' %} is-reel{% endif %}">
+    <span class="ch-vph" aria-hidden="true"><b dir="auto">{{ v.title|truncatechars:60 }}</b><small dir="auto">{{ v.editor.name }}</small></span>
+    {% if v.thumb %}
+    {% if v.format == 'reel' %}<img class="ch-vbg" src="{{ v.thumb }}" alt="" loading="lazy" decoding="async" onerror="this.remove()">{% endif %}
+    <img class="ch-vfg" src="{{ v.thumb }}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.querySelectorAll('img').forEach(function(i){i.remove()})">
+    {% endif %}
+    <span class="ch-vplay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z"/></svg></span>
+    <span class="ch-vbadge">
+      {% if v.format == 'reel' %}<i data-lucide="smartphone"></i>{{ reel_label }}{% else %}<i data-lucide="monitor-play"></i>{{ long_label }}{% endif %}
+    </span>
+  </span>
+  <span class="ch-vbody">
+    <span class="ch-vtitle" dir="auto">{{ v.title }}</span>
+    {% if v.style_labels %}<span class="ch-vtags">{% for s in v.style_labels|slice:":2" %}<span>{{ s }}</span>{% endfor %}</span>{% endif %}
+    <span class="ch-vmeta">
+      <span class="ch-ava" aria-hidden="true">{% if v.editor.avatar %}<img src="{{ v.editor.avatar }}" alt="" loading="lazy" decoding="async">{% else %}{{ v.editor.initial }}{% endif %}</span>
+      <span class="ch-name" dir="auto">{{ v.editor.name }}</span>
+      {% if v.editor.avg_rating %}<span class="ch-rate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>{{ v.editor.avg_rating }}</span>{% endif %}
+    </span>
+  </span>
+</button>

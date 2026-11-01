@@ -1,0 +1,147 @@
+{% comment %}
+Video player modal for the client pages (EN + AR). Plays any card with data-video="<id>"
+from the player_videos payload (views._player_payload), and puts the editor's next steps
+(contact, portfolio, free edit, more of their work) right under the video.
+Labels: close_label, hire_label, portfolio_label, free_edit_label, more_label, watch_label,
+no_embed_label, reviews_word, review_word_one, no_rating_label, reel_label, long_label.
+{% endcomment %}
+{{ player_videos|json_script:"ch-videos-data" }}
+<style>
+  .ch-player { width: min(1080px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 22px;
+    background: #0b0b14; color: #fff; overflow: hidden; box-shadow: 0 40px 100px -20px rgba(0, 0, 0, .6); }
+  .ch-player::backdrop { background: rgba(9, 9, 20, .72); backdrop-filter: blur(4px); }
+  .ch-player[open] { animation: chpIn .22s ease-out; }
+  @keyframes chpIn { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+  .chp-box { display: grid; grid-template-columns: minmax(0, 1fr); max-height: calc(100dvh - 24px); overflow-y: auto; }
+  @media (min-width: 900px) { .chp-box { grid-template-columns: minmax(0, 1fr) 330px; } }
+  .chp-stage { position: relative; display: grid; place-items: center; background: #000; min-height: 220px; }
+  .chp-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; }
+  .chp-frame.is-reel { width: auto; height: min(78dvh, 720px); aspect-ratio: 9 / 16; max-width: 100%; }
+  @media (max-width: 899px) { .chp-frame.is-reel { height: min(62dvh, 640px); } }
+  .chp-frame iframe, .chp-frame img { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; background: #000; }
+  .chp-nolive { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; text-align: center;
+    background: rgba(0, 0, 0, .55); font-size: 14px; font-weight: 600; }
+  .chp-info { display: flex; flex-direction: column; gap: 16px; padding: 24px 22px; background: linear-gradient(180deg, #151325, #0f0e1c); }
+  .chp-info h2 { margin: 0; font-family: 'Syne', sans-serif; font-size: 19px; font-weight: 700; line-height: 1.35; color: #fff; overflow-wrap: anywhere; }
+  [dir="rtl"] .chp-info h2 { font-family: 'Cairo', 'Tajawal', sans-serif; }
+  .chp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chp-tags span { padding: 3px 9px; border-radius: 999px; background: rgba(167, 139, 250, .16); color: #ddd6fe; font-size: 11.5px; font-weight: 700; }
+  .chp-editor { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08); }
+  .chp-editor b { display: block; font-size: 14.5px; color: #fff; }
+  .chp-editor span.chp-rating { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; color: #cbd5e1; }
+  .chp-actions { display: grid; gap: 10px; margin-top: auto; }
+  .chp-actions a { justify-content: center; }
+  .chp-actions .btn-ghost { background: transparent !important; color: #fff !important; border-color: rgba(255, 255, 255, .25) !important; }
+  .chp-free { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 11px; background: #fde68a; color: #78350f; font-size: 13px; font-weight: 800; text-decoration: none; }
+  .chp-free:hover { background: #fcd34d; }
+  .chp-free svg { width: 16px; height: 16px; }
+  .chp-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+  .chp-links a { font-size: 13px; font-weight: 700; color: #c4b5fd; text-decoration: none; }
+  .chp-links a:hover { color: #fff; text-decoration: underline; }
+  .chp-close { position: absolute; top: 12px; inset-inline-end: 12px; z-index: 5; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+    display: grid; place-items: center; background: rgba(15, 15, 30, .75); color: #fff; backdrop-filter: blur(6px); }
+  .chp-close:hover { background: #fff; color: #0f172a; }
+  .chp-close svg { width: 20px; height: 20px; }
+  .ch-player :focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+
+<dialog id="ch-player" class="ch-player" aria-labelledby="chp-title"
+  data-reviews="{{ reviews_word }}" data-review-one="{{ review_word_one }}" data-no-rating="{{ no_rating_label }}"
+  data-reel="{{ reel_label }}" data-long="{{ long_label }}" data-watch="{{ watch_label }}">
+  <button type="button" class="chp-close" data-close aria-label="{{ close_label }}"><i data-lucide="x"></i></button>
+  <div class="chp-box">
+    <div class="chp-stage">
+      <div class="chp-frame" id="chp-frame"></div>
+    </div>
+    <div class="chp-info">
+      <div class="chp-tags" id="chp-tags"></div>
+      <h2 id="chp-title" dir="auto"></h2>
+      <div class="chp-editor">
+        <span class="ch-ava ch-ava-lg" id="chp-ava" aria-hidden="true"></span>
+        <div style="min-width:0"><b id="chp-name" dir="auto"></b><span class="chp-rating" id="chp-rating"></span></div>
+      </div>
+      <div class="chp-actions">
+        <a id="chp-hire" class="btn-primary btn-sm" target="_blank" rel="noopener noreferrer"><i data-lucide="send" class="!h-4 !w-4"></i> {{ hire_label }}</a>
+        <a id="chp-free" class="chp-free"><i data-lucide="gift"></i> {{ free_edit_label }}</a>
+        <a id="chp-portfolio" class="btn-ghost btn-sm" target="_blank" rel="noopener"><i data-lucide="user-round" class="!h-4 !w-4"></i> {{ portfolio_label }}</a>
+        <div class="chp-links">
+          <a id="chp-more" href="#">{{ more_label }}</a>
+          <a id="chp-source" target="_blank" rel="noopener noreferrer">{{ watch_label }} ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+  var dataEl = document.getElementById('ch-videos-data');
+  var dlg = document.getElementById('ch-player');
+  if (!dataEl || !dlg || typeof dlg.showModal !== 'function') return;
+  var videos = JSON.parse(dataEl.textContent || '{}');
+  var $ = function (id) { return document.getElementById(id); };
+  var frame = $('chp-frame');
+  var opener = null;
+
+  function setLink(el, href) {
+    if (href) { el.href = href; el.hidden = false; } else { el.removeAttribute('href'); el.hidden = true; }
+  }
+
+  function open(v, from) {
+    opener = from;
+    frame.textContent = '';
+    frame.className = 'chp-frame' + (v.format === 'reel' ? ' is-reel' : '');
+    if (v.embed) {
+      var f = document.createElement('iframe');
+      f.src = v.embed;
+      f.title = v.title;
+      f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+      f.allowFullscreen = true;
+      f.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.appendChild(f);
+    } else {
+      if (v.thumb) { var img = document.createElement('img'); img.src = v.thumb; img.alt = ''; frame.appendChild(img); }
+      if (v.link) {
+        var box = document.createElement('div'); box.className = 'chp-nolive';
+        var a = document.createElement('a'); a.className = 'btn-primary btn-sm'; a.href = v.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.textContent = dlg.dataset.watch || $('chp-source').textContent;
+        box.appendChild(a); frame.appendChild(box);
+      }
+    }
+    var tags = $('chp-tags'); tags.textContent = '';
+    [v.format === 'reel' ? dlg.dataset.reel : dlg.dataset.long].concat(v.styles || []).forEach(function (t) {
+      var s = document.createElement('span'); s.textContent = t; tags.appendChild(s);
+    });
+    $('chp-title').textContent = v.title;
+    var e = v.editor, ava = $('chp-ava');
+    ava.textContent = '';
+    if (e.avatar) { var im = document.createElement('img'); im.src = e.avatar; im.alt = ''; ava.appendChild(im); } else { ava.textContent = e.initial; }
+    $('chp-name').textContent = e.name;
+    $('chp-rating').textContent = e.rating
+      ? '★ ' + e.rating + ' · ' + e.reviews + ' ' + (e.reviews === 1 ? dlg.dataset.reviewOne : dlg.dataset.reviews)
+      : dlg.dataset.noRating;
+    setLink($('chp-hire'), e.hire);
+    setLink($('chp-free'), e.free_edit);
+    setLink($('chp-portfolio'), e.portfolio);
+    setLink($('chp-more'), e.more);
+    setLink($('chp-source'), v.embed ? v.link : '');
+    dlg.showModal();
+  }
+
+  document.addEventListener('click', function (ev) {
+    var card = ev.target.closest('[data-video]');
+    if (!card) return;
+    var v = videos[card.getAttribute('data-video')];
+    if (v) { ev.preventDefault(); open(v, card); }
+  });
+  dlg.addEventListener('click', function (ev) {
+    if (ev.target === dlg || ev.target.closest('[data-close]')) dlg.close();
+  });
+  dlg.addEventListener('close', function () {
+    frame.textContent = '';  // stops playback
+    if (opener) opener.focus();
+  });
+})();
+</script>

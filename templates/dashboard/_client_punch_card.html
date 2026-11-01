@@ -1,0 +1,45 @@
+{% comment %}
+"3 services, the 3rd on us" punch card (EN + AR via is_arabic_page).
+Context: rw (core.rewards.summary), free_edit_url, explore_url, show_ways (list ways to earn).
+{% endcomment %}
+<div class="sf-card ch-punch">
+  <div class="ch-punch-h">
+    <div>
+      <h3>{% if is_arabic_page %}3 خدمات، والثالثة <em style="color:#a16207">على حسابنا</em>{% else %}3 services, the 3rd <em style="color:#a16207">on us</em>{% endif %}</h3>
+      <p>{% if is_arabic_page %}كل خدمة مكتملة تمنحك {{ points_per_service|default:100 }} نقطة. عند {{ rw.reward_at }} نقطة تصبح خدمتك التالية مجانية.{% else %}Every completed service earns {{ points_per_service|default:100 }} points. At {{ rw.reward_at }} points, your next service is free.{% endif %}</p>
+    </div>
+    <span class="sf-pill {% if rw.rewards_ready %}pill-warn{% else %}pill-brand{% endif %}">{% if is_arabic_page %}المستوى {{ rw.tier.level }}{% else %}Level {{ rw.tier.level }}{% endif %}</span>
+  </div>
+
+  <ol class="ch-stamps" aria-label="{% if is_arabic_page %}بطاقة الخدمات{% else %}Your punch card{% endif %}">
+    {% for s in rw.stamps %}
+    <li class="ch-stamp{% if s.filled %} is-filled{% endif %}{% if s.free %} is-free{% endif %}">
+      <span class="ch-stamp-dot">{% if s.free %}<i data-lucide="gift"></i>{% elif s.filled %}<i data-lucide="check"></i>{% else %}{{ s.n }}{% endif %}</span>
+      <b>{% if s.free %}{% if is_arabic_page %}الخدمة 3{% else %}Service 3{% endif %}{% else %}{% if is_arabic_page %}الخدمة {{ s.n }}{% else %}Service {{ s.n }}{% endif %}{% endif %}</b>
+      <small>{% if s.free %}{% if is_arabic_page %}على حسابنا{% else %}On us{% endif %}{% else %}+{{ points_per_service|default:100 }} {% if is_arabic_page %}نقطة{% else %}pts{% endif %}{% endif %}</small>
+    </li>
+    {% endfor %}
+  </ol>
+
+  <div class="ch-cycle">
+    <div class="ch-cycle-top">
+      {% if rw.rewards_ready %}
+      <span>{% if is_arabic_page %}خدمتك المجانية جاهزة{% else %}Your free service is ready{% endif %}</span><b dir="ltr">{{ rw.reward_at }} / {{ rw.reward_at }}</b>
+      {% else %}
+      <span>{% if is_arabic_page %}{{ rw.to_reward }} نقطة على خدمتك المجانية{% else %}{{ rw.to_reward }} points to your free service{% endif %}</span><b dir="ltr">{{ rw.in_cycle }} / {{ rw.reward_at }}</b>
+      {% endif %}
+    </div>
+    <div class="sf-bar" aria-hidden="true"><span data-w="{{ rw.cycle_pct }}"></span></div>
+  </div>
+
+  {% if show_ways %}{% include "dashboard/_client_ways.html" %}{% endif %}
+
+  <div class="flex flex-wrap gap-3">
+    {% if rw.rewards_ready %}
+    <a class="ch-btn-gold" href="{{ free_edit_url }}"><i data-lucide="gift"></i> {% if is_arabic_page %}استخدم خدمتك المجانية{% else %}Use your free service{% endif %}</a>
+    {% else %}
+    <a class="btn-primary btn-sm" href="{{ explore_url }}"><i data-lucide="play" class="!h-4 !w-4"></i> {% if is_arabic_page %}ابحث عن محررك التالي{% else %}Find your next editor{% endif %}</a>
+    {% endif %}
+    {% if rewards_url %}<a class="btn-ghost btn-sm" href="{{ rewards_url }}">{% if is_arabic_page %}كل المكافآت{% else %}All rewards{% endif %}</a>{% endif %}
+  </div>
+</div>

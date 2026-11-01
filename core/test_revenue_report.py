@@ -177,3 +177,45 @@ class RevenuePageTests(TestCase):
         self.assertTrue(body[0].startswith('Date,Customer,Email,Type'))
         self.assertIn('منى', body[1])
         self.assertIn('SAVE', body[1])
+
+
+class ManageHubTests(TestCase):
+    """The /manage/ hub leads with Revenue insights' own numbers and what is waiting on the team."""
+
+    def setUp(self):
+        self.admin = make_editor('boss', is_superuser=True, is_staff=True, first_name='Sara')
+        self.url = reverse('manage_dashboard')
+
+    def test_superusers_only(self):
+        self.client.force_login(make_editor('nobody'))
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+
+    def test_headline_numbers_match_revenue_insights(self):
+        pay(make_editor('a'), 99, days_ago=3)
+        ManualPayment.objects.create(user=make_editor('b'), plan_type='monthly', amount_expected=99,
+                                     sender_identifier='x', receipt_image='receipts/x.png', status='needs_review')
+        self.client.force_login(self.admin)
+        r = self.client.get(self.url)
+        pulse = {k['key']: k for k in r.context['pulse']}
+        report = rr.build_report('30')
+        self.assertEqual(pulse['revenue']['value'], kpi(report, 'revenue')['value'])
+        self.assertEqual(pulse['mrr']['value'], kpi(report, 'mrr')['value'])
+        receipts = next(a for a in r.context['attention'] if a['key'] == 'receipts')
+        self.assertEqual(receipts['count'], 1)
+        for text in ('Sara', 'Monthly recurring revenue', 'Payment receipts to check', 'EGP 99 becomes revenue',
+                     'Renewals due in 30 days', 'id="createCodeModal"', 'id="showcaseSettingsForm"'):
+            self.assertContains(r, text)
+
+    def test_quiet_day(self):
+        self.client.force_login(self.admin)
+        r = self.client.get(self.url)
+        self.assertEqual(r.context['attention_open'], 0)
+        self.assertContains(r, 'Nothing is waiting on the team')
+
+    def test_default_tab_select_lists_the_themes(self):
+        from core.views import DEFAULT_SHOWCASE_THEMES
+        self.client.force_login(self.admin)
+        html = self.client.get(self.url).content.decode()
+        start = html.index('name="showcase_default_theme"')
+        select = html[start:html.index('</select>', start)]
+        self.assertIn(f'value="{DEFAULT_SHOWCASE_THEMES[0]}"', select)
