@@ -202,7 +202,8 @@ class ManageHubTests(TestCase):
         self.assertEqual(pulse['mrr']['value'], kpi(report, 'mrr')['value'])
         receipts = next(a for a in r.context['attention'] if a['key'] == 'receipts')
         self.assertEqual(receipts['count'], 1)
-        for text in ('Sara', 'Monthly recurring revenue', 'Payment receipts to check', 'EGP 99 becomes revenue',
+        self.assertEqual(receipts['href'], reverse('manage_receipts'))
+        for text in ('Sara', 'Monthly recurring revenue', 'Payment receipts to check', 'EGP 99 already switched plans on',
                      'Renewals due in 30 days', 'id="createCodeModal"', 'id="showcaseSettingsForm"'):
             self.assertContains(r, text)
 

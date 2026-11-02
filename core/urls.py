@@ -130,6 +130,7 @@ urlpatterns = [
     path('manage/users/', views.manage_user_lookup, name='manage_user_lookup'),
     path('manage/users/<int:user_id>/', views.manage_user_journey, name='manage_user_journey'),
     path('manage/free-edits/', views.manage_free_edits, name='manage_free_edits'),
+    path('manage/receipts/', views.manage_receipts, name='manage_receipts'),
     path('manage/', views.manage_dashboard, name='manage_dashboard'),
     path('affiliate/', views.affiliate_view, name='affiliate'),
     path('affiliate/join/', views.join_affiliate, name='join_affiliate'),

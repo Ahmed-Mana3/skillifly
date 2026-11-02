@@ -1,0 +1,265 @@
+{% extends "core/base.html" %}
+
+{% block title %}Payment Receipts | Skillifly{% endblock %}
+{% block ambient_orbs %}{% endblock %}
+
+{% block extra_head %}
+<meta name="robots" content="noindex, nofollow" />
+{% include "core/_manage_report_styles.html" %}
+<style>
+    .rc-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
+    .rc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin: 2rem 0 1rem; }
+    .rc-tabs { display: flex; flex-wrap: wrap; gap: .375rem; }
+    .rc-tab { display: inline-flex; align-items: center; gap: .375rem; padding: .4375rem .8125rem; border-radius: 999px; border: 1px solid var(--line);
+              font-size: .75rem; font-weight: 700; color: var(--ink-2); text-decoration: none; background: #fff; }
+    .rc-tab b { font-variant-numeric: tabular-nums; color: var(--muted); }
+    .rc-tab.is-on { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .rc-tab.is-on b { color: var(--r4); }
+    .rc-tab.is-hot:not(.is-on) { border-color: #fcd34d; background: var(--warn-bg); color: var(--warn); }
+    .rc-bar .uj-search { flex: 0 1 22rem; }
+    .rc-bar .uj-search input { font-size: .875rem; padding: .3125rem 0; }
+
+    .rc-list { display: grid; gap: 1rem; }
+    @media (min-width: 1180px) { .rc-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .rc-card { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem; }
+    .rc-card.is-flagged { border-color: #fecaca; }
+    @media (max-width: 560px) { .rc-card { grid-template-columns: minmax(0, 1fr); } }
+
+    .rc-shot { position: relative; display: block; width: 100%; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; padding: 0;
+               border: 1px solid var(--line); background: #f1f5f9; cursor: zoom-in; }
+    .rc-shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; transition: transform .25s; }
+    .rc-shot:hover img { transform: scale(1.03); }
+    .rc-shot span { position: absolute; left: .5rem; bottom: .5rem; padding: .1875rem .5rem; border-radius: 999px; font-size: .6875rem;
+                    font-weight: 700; background: rgba(15,23,42,.72); color: #fff; }
+    .rc-shot.is-missing { display: flex; align-items: center; justify-content: center; text-align: center; cursor: default;
+                          font-size: .75rem; color: var(--muted); padding: 1rem; }
+    @media (max-width: 560px) { .rc-shot { aspect-ratio: 4 / 3; } }
+
+    .rc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+    .rc-head .pr-name { font-size: .9375rem; text-decoration: none; }
+    .rc-head .pr-name:hover { color: var(--brand); }
+    .rc-amount { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; margin: .875rem 0 .25rem; }
+    .rc-amount strong { font-size: 1.5rem; font-weight: 700; color: var(--ink); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .rc-amount s { font-size: .8125rem; color: var(--muted); }
+    .rc-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3125rem .875rem; margin: .75rem 0 0; font-size: .8125rem; }
+    .rc-facts dt { color: var(--muted); }
+    .rc-facts dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+    .rc-copy { margin-left: .25rem; padding: 0 .375rem; border: 1px solid var(--line); border-radius: 6px; background: #fff;
+               font: inherit; font-size: .6875rem; font-weight: 700; color: var(--muted); cursor: pointer; }
+    .rc-copy:hover { color: var(--brand); border-color: var(--brand-mid); }
+
+    .rc-flags { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: .875rem; }
+    .rc-flag { display: inline-flex; align-items: center; gap: .3125rem; padding: .25rem .5625rem; border-radius: 8px; font-size: .75rem; font-weight: 600; }
+    .rc-flag::before { content: ''; width: .375rem; height: .375rem; border-radius: 999px; background: currentColor; }
+    .rc-flag.bad { background: var(--bad-bg); color: var(--bad); }
+    .rc-flag.warn { background: var(--warn-bg); color: var(--warn); }
+    .rc-flag.info { background: #f1f5f9; color: var(--ink-2); }
+
+    .rc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 1.125rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+    .rc-acts form { margin: 0; }
+    .rc-acts .pr-btn { padding: .5rem .9375rem; font-size: .8125rem; }
+    .pr-btn.is-danger:hover { border-color: #fca5a5; color: var(--bad); }
+    .pr-btn-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+    .pr-btn-danger:hover { background: #991b1b; border-color: #991b1b; color: #fff; }
+    .rc-done { font-size: .8125rem; color: var(--muted); margin-right: auto; }
+    .rc-done b { color: var(--ink); }
+    .rc-reject { flex-basis: 100%; }
+    .rc-reject summary { list-style: none; display: inline-flex; }
+    .rc-reject summary::-webkit-details-marker { display: none; }
+    .rc-reject[open] summary { display: none; }
+    .rc-reject-form { display: grid; gap: .625rem; padding: 1rem; border-radius: 12px; background: #fffafa; border: 1px solid #fecaca; }
+    .rc-reject-form p { margin: 0; font-size: .8125rem; color: var(--ink); line-height: 1.5; }
+    .rc-reasons { display: flex; flex-wrap: wrap; gap: .375rem; }
+    .rc-reasons label { display: inline-flex; align-items: center; gap: .375rem; padding: .375rem .6875rem; border-radius: 999px;
+                        border: 1px solid var(--line); background: #fff; font-size: .75rem; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+    .rc-reasons input { accent-color: var(--bad); margin: 0; }
+    .rc-reasons label:has(input:checked) { border-color: var(--bad); color: var(--bad); }
+    .rc-reject-form input[type=text] { width: 100%; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: .8125rem; }
+    .rc-reject-row { display: flex; gap: .5rem; justify-content: flex-end; }
+
+    .rc-lb { padding: 0; border: 0; border-radius: 16px; background: #0f172a; max-width: min(92vw, 56rem); max-height: 92vh; overflow: hidden; }
+    .rc-lb::backdrop { background: rgba(15,23,42,.75); }
+    .rc-lb img { display: block; max-width: min(92vw, 56rem); max-height: calc(92vh - 3.25rem); object-fit: contain; margin: 0 auto; }
+    .rc-lb-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .625rem .875rem; color: #e2e8f0; font-size: .8125rem; }
+    .rc-lb-bar a, .rc-lb-bar button { color: #fff; font: inherit; font-size: .75rem; font-weight: 700; background: rgba(255,255,255,.12);
+                                       border: 0; border-radius: 999px; padding: .375rem .75rem; text-decoration: none; cursor: pointer; }
+    .rc-lb-bar div { display: flex; gap: .375rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pr">
+<div class="pr-shell">
+    <a href="{% url 'manage_dashboard' %}" class="pr-back">&larr; Manage</a>
+
+    <header class="pr-in" style="margin-top:1.5rem">
+        <p class="pr-eyebrow">Money</p>
+        <h1 class="pr-h1">Payment <em>receipts</em></h1>
+        <p class="pr-lede">Every InstaPay and Vodafone Cash receipt turns the plan on as soon as it is uploaded. Check each
+            screenshot against the money that really arrived. <b>Approve</b> confirms it; <b>Reject</b> turns that plan off and
+            takes the portfolio offline if no other plan is running.</p>
+    </header>
+
+    <section class="pr-kpis rc-kpis" style="margin-top:2rem" aria-label="Receipts at a glance">
+        <div class="pr-card pr-kpi pr-in">
+            <p class="pr-kpi-l">To check</p>
+            <div class="pr-kpi-v"><strong class="pr-num">{{ counts.todo }}</strong><span>receipt{{ counts.todo|pluralize }}</span></div>
+            <p class="pr-kpi-s">{% if counts.todo %}Already live. Oldest first below.{% else %}You're all caught up.{% endif %}</p>
+        </div>
+        <div class="pr-card pr-kpi pr-in">
+            <p class="pr-kpi-l">Money to confirm</p>
+            <div class="pr-kpi-v"><strong class="pr-num">{{ waiting.value_label }}</strong><span>EGP</span></div>
+            <p class="pr-kpi-s">What the unchecked receipts say was paid.</p>
+        </div>
+        <div class="pr-card pr-kpi pr-in">
+            <p class="pr-kpi-l">Approved</p>
+            <div class="pr-kpi-v"><strong class="pr-num">{{ counts.approved }}</strong></div>
+            <p class="pr-kpi-s">Checked by the team.</p>
+        </div>
+        <div class="pr-card pr-kpi pr-in">
+            <p class="pr-kpi-l">Rejected</p>
+            <div class="pr-kpi-v"><strong class="pr-num">{{ counts.rejected }}</strong></div>
+            <p class="pr-kpi-s">Plan switched off.</p>
+        </div>
+    </section>
+
+    <div class="rc-bar">
+        <nav class="rc-tabs" aria-label="Filter receipts">
+            {% for t in tabs %}<a class="rc-tab{% if t.on %} is-on{% endif %}{% if t.key == 'todo' and t.count %} is-hot{% endif %}" href="{{ t.href }}">{{ t.label }} <b>{{ t.count }}</b></a>{% endfor %}
+        </nav>
+        <form method="get" class="uj-search" role="search">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+            <input type="search" name="q" value="{{ q }}" placeholder="Name, email, phone or coupon" aria-label="Search receipts">
+            {% if q %}<a class="pr-btn" href="?tab={{ tab }}">Clear</a>{% endif %}
+        </form>
+    </div>
+
+    {% if q %}<p class="pr-sub" style="margin:-.25rem 0 1rem;font-size:.8125rem">{{ result_count }} result{{ result_count|pluralize }} for “{{ q }}”{% if result_count > rows|length %}, showing the first {{ rows|length }}{% endif %}.</p>
+    {% elif result_count > rows|length %}<p class="pr-sub" style="margin:-.25rem 0 1rem;font-size:.8125rem">Showing {{ rows|length }} of {{ result_count }}.</p>{% endif %}
+
+    {% if rows %}
+    <div class="rc-list">
+        {% for r in rows %}
+        <article class="pr-card rc-card pr-in{% if r.flagged %} is-flagged{% endif %}" id="receipt-{{ r.id }}">
+            {% if r.image_ok %}
+            <button type="button" class="rc-shot" data-src="{{ r.receipt_image.url }}" data-caption="@{{ r.user.username }} · EGP {{ r.amount_expected|floatformat:'-2' }} · {{ r.get_payment_method_display }}" aria-label="View the receipt from @{{ r.user.username }}">
+                <img src="{{ r.receipt_image.url }}" alt="" loading="lazy">
+                <span>{{ r.get_payment_method_display }}</span>
+            </button>
+            {% else %}
+            <div class="rc-shot is-missing">Screenshot not found on the server</div>
+            {% endif %}
+
+            <div>
+                <div class="rc-head">
+                    <div>
+                        <a class="pr-name" href="{% url 'manage_user_journey' r.user_id %}">{{ r.name }}</a>
+                        <span class="pr-sub">@{{ r.user.username }} · {{ r.user.email }}</span>
+                    </div>
+                    {% if r.status == 'rejected' %}<span class="pr-pill pr-pill-bad">Rejected</span>
+                    {% elif r.reviewed_at %}<span class="pr-pill pr-pill-good">Approved</span>
+                    {% elif r.plan_live %}<span class="pr-pill pr-pill-warn">Live, unchecked</span>
+                    {% else %}<span class="pr-pill pr-pill-warn">Unchecked</span>{% endif %}
+                </div>
+
+                <div class="rc-amount">
+                    <strong>EGP {{ r.amount_expected|floatformat:"-2" }}</strong>
+                    {% if r.discount_pct and r.discount_code_used %}<s>{{ r.list_price|floatformat:"0" }}</s>{% endif %}
+                    <span class="pr-sub" style="display:inline">{{ r.plan_label }} plan{% if r.discount_code_used %} · coupon <b>{{ r.discount_code_used }}</b>{% if r.discount_pct %} (−{{ r.discount_pct }}%){% endif %}{% endif %}</span>
+                </div>
+
+                <dl class="rc-facts">
+                    <dt>Paid with</dt><dd>{{ r.get_payment_method_display }}</dd>
+                    <dt>Sender</dt><dd><span dir="ltr">{{ r.sender_identifier }}</span><button type="button" class="rc-copy" data-copy="{{ r.sender_identifier }}">Copy</button></dd>
+                    <dt>Sent</dt><dd title="{{ r.created_at|date:'j M Y, H:i' }}">{{ r.created_at|date:"j M Y, H:i" }} <span style="color:var(--muted)">· {{ r.created_at|timesince }} ago</span></dd>
+                    <dt>Plan</dt><dd>
+                        {% if r.plan_live %}Live until {{ r.plan_end|date:"j M Y" }}
+                        {% elif r.plan_end %}Ended {{ r.plan_end|date:"j M Y" }}
+                        {% elif r.payment %}Off ({{ r.payment.status }})
+                        {% else %}<span style="color:var(--muted)">Not found</span>{% endif %}</dd>
+                    {% if r.status == 'rejected' and r.reject_reason %}<dt>Reason</dt><dd>{{ r.reject_reason }}</dd>{% endif %}
+                </dl>
+
+                {% if r.flags %}<div class="rc-flags">{% for tone, text in r.flags %}<span class="rc-flag {{ tone }}">{{ text }}</span>{% endfor %}</div>{% endif %}
+
+                <div class="rc-acts">
+                    {% if r.reviewed_at %}
+                    <p class="rc-done">{% if r.status == 'rejected' %}Rejected{% else %}Approved{% endif %}{% if r.reviewed_by %} by <b>{{ r.reviewed_by.username }}</b>{% endif %} · {{ r.reviewed_at|date:"j M Y, H:i" }}</p>
+                    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="reopen"><input type="hidden" name="id" value="{{ r.id }}">
+                        <button class="pr-btn" type="submit">Check again</button></form>
+                    {% if r.status == 'rejected' %}
+                    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve"><input type="hidden" name="id" value="{{ r.id }}">
+                        <button class="pr-btn" type="submit">Approve instead</button></form>
+                    {% endif %}
+                    {% else %}
+                    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve"><input type="hidden" name="id" value="{{ r.id }}">
+                        <button class="pr-btn pr-btn-primary" type="submit">
+                            <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7"/></svg>
+                            Approve</button></form>
+                    {% endif %}
+                    {% if r.status != 'rejected' %}
+                    <details class="rc-reject">
+                        <summary class="pr-btn is-danger">Reject…</summary>
+                        <form method="post" class="rc-reject-form">{% csrf_token %}
+                            <input type="hidden" name="action" value="reject"><input type="hidden" name="id" value="{{ r.id }}">
+                            <p>Rejecting turns off the plan this receipt paid for{% if r.plan_live %} (live until {{ r.plan_end|date:"j M Y" }}){% endif %}. @{{ r.user.username }}'s portfolio goes offline unless another plan is running.</p>
+                            <div class="rc-reasons" role="radiogroup" aria-label="Reason">
+                                {% for code, label in reasons %}<label><input type="radio" name="reason" value="{{ code }}" required> {{ label }}</label>{% endfor %}
+                            </div>
+                            <input type="text" name="note" maxlength="300" placeholder="Note for the team (optional)" aria-label="Note">
+                            <div class="rc-reject-row">
+                                <button type="button" class="pr-btn" data-close-reject>Cancel</button>
+                                <button type="submit" class="pr-btn pr-btn-danger">Reject and turn plan off</button>
+                            </div>
+                        </form>
+                    </details>
+                    {% endif %}
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <section class="pr-card"><p class="pr-empty">
+        {% if q %}No receipt matches “{{ q }}”.
+        {% elif tab == 'todo' %}No receipts waiting. New InstaPay and Vodafone Cash receipts show up here.
+        {% else %}Nothing here yet.{% endif %}</p></section>
+    {% endif %}
+
+    <div style="margin-top:3rem"><a href="{% url 'manage_dashboard' %}" class="pr-back">&larr; Back to manage</a></div>
+</div>
+</div>
+
+<dialog class="rc-lb" id="rc-lb" aria-label="Receipt">
+    <div class="rc-lb-bar"><span id="rc-lb-cap"></span>
+        <div><a id="rc-lb-open" href="#" target="_blank" rel="noopener">Full size ↗</a><button type="button" data-close-lb>Close</button></div></div>
+    <img id="rc-lb-img" src="" alt="Payment receipt">
+</dialog>
+
+<script>
+(function () {
+    var lb = document.getElementById('rc-lb'), img = document.getElementById('rc-lb-img');
+    document.querySelectorAll('.rc-shot[data-src]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            img.src = btn.dataset.src;
+            document.getElementById('rc-lb-open').href = btn.dataset.src;
+            document.getElementById('rc-lb-cap').textContent = btn.dataset.caption;
+            lb.showModal();
+        });
+    });
+    lb.addEventListener('click', function (e) { if (e.target === lb || e.target.hasAttribute('data-close-lb')) lb.close(); });
+    document.querySelectorAll('[data-close-reject]').forEach(function (b) {
+        b.addEventListener('click', function () { b.closest('details').open = false; });
+    });
+    document.querySelectorAll('.rc-copy').forEach(function (b) {
+        b.addEventListener('click', function () {
+            if (!navigator.clipboard) return;
+            navigator.clipboard.writeText(b.dataset.copy).then(function () {
+                b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1200);
+            });
+        });
+    });
+})();
+</script>
+{% endblock %}

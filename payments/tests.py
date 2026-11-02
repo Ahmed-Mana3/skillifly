@@ -446,7 +446,7 @@ class PaymentTrackingReportTests(TestCase):
         ctx = self._report()
         titles = [i['title'] for i in ctx['insights']]
         self.assertIn('1 payment receipt waiting for review', titles)
-        self.assertContains(self.client.get(reverse('manage_payment_tracking')), 'status__exact=needs_review')
+        self.assertContains(self.client.get(reverse('manage_payment_tracking')), f'href="{reverse("manage_receipts")}"')
 
     def test_page_renders_every_period(self):
         user = self._user('render')

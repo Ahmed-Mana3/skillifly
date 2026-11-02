@@ -425,7 +425,7 @@ def manual_payment_view(request, plan_type):
 
     # Activate subscription immediately
     sub = _get_or_create_subscription(sub_name, sub_days)
-    UserPayment.objects.create(
+    manual_pay.user_payment = UserPayment.objects.create(
         user=request.user,
         subscription=sub,
         amount=amount_str,
@@ -433,6 +433,7 @@ def manual_payment_view(request, plan_type):
         fawaterk_intent_key=f'MANUAL-{uuid.uuid4().hex[:12].upper()}',
         discount_code_used=coupon_code or None,
     )
+    manual_pay.save(update_fields=['user_payment'])
 
     # Increment discount usage if partial coupon was used
     if coupon_code and coupon_code not in ('SKILLIFLY2026', getattr(settings, 'SKILLIFLY_COUPON_CODE', '')):
@@ -645,7 +646,7 @@ def arabic_manual_payment_view(request, plan_type):
 
     # Activate subscription immediately
     sub = _get_or_create_subscription(sub_name, sub_days)
-    UserPayment.objects.create(
+    manual_pay.user_payment = UserPayment.objects.create(
         user=request.user,
         subscription=sub,
         amount=amount_str,
@@ -653,6 +654,7 @@ def arabic_manual_payment_view(request, plan_type):
         fawaterk_intent_key=f'MANUAL-{uuid.uuid4().hex[:12].upper()}',
         discount_code_used=coupon_code or None,
     )
+    manual_pay.save(update_fields=['user_payment'])
 
     # Increment discount usage if partial coupon was used
     if coupon_code and coupon_code not in ('SKILLIFLY2026', getattr(settings, 'SKILLIFLY_COUPON_CODE', '')):

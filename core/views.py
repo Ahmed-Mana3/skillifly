@@ -3924,7 +3924,7 @@ def revenue_report(request):
     team = {'team': '1'} if include_team else {}
     links = {
         '#renewals': '#renewals',
-        'review': reverse('admin:core_manualpayment_changelist') + '?status__exact=needs_review',
+        'review': reverse('manage_receipts'),
         'winback': reverse('user_activity_report') + '#contact',
         'funnel': reverse('manage_payment_tracking') + f'?days={period.key if period.key in ("30", "90") else "all"}',
         'codes': reverse('admin:core_discountcode_changelist'),
@@ -4003,7 +4003,7 @@ def admin_dashboard(request):
         {'days': period.key if period.key in ('30', '90', 'all') else 'all', **team})
     links = {
         '#renewals': revenue_url + '#renewals',
-        'review': reverse('admin:core_manualpayment_changelist') + '?status__exact=needs_review',
+        'review': reverse('manage_receipts'),
         'winback': activity_url + '#contact',
         'funnel': reverse('manage_payment_tracking') + f'?days={period.key if period.key in ("30", "90") else "all"}',
         'codes': reverse('admin:core_discountcode_changelist'),
@@ -4144,12 +4144,13 @@ def manage_dashboard(request):
 
     free_edits_waiting = (FreeEdit.objects.filter(status='requested').count()
                           + ClientService.objects.filter(status='pending').count())
-    receipts, due = money['receipts'], money['upcoming']['next30']
+    from core import receipts as rc
+    receipts, due = rc.waiting(), money['upcoming']['next30']
     attention = [
         {'key': 'receipts', 'count': receipts['count'], 'title': 'Payment receipts to check',
-         'body': f'EGP {receipts["value_label"]} becomes revenue once approved.' if receipts['count']
-                 else 'Every InstaPay and Vodafone Cash receipt has been handled.',
-         'href': reverse('admin:core_manualpayment_changelist'), 'cta': 'Review receipts'},
+         'body': f'EGP {receipts["value_label"]} already switched plans on. Make sure the money arrived.' if receipts['count']
+                 else 'Every InstaPay and Vodafone Cash receipt has been checked.',
+         'href': reverse('manage_receipts'), 'cta': 'Review receipts'},
         {'key': 'renewals', 'count': due['count'], 'title': 'Renewals due in 30 days',
          'body': (f'EGP {due["value_label"]} at stake'
                   + (f', {due["quiet"]} of them quiet for {revenue_report.QUIET_DAYS}+ days.' if due['quiet'] else '.'))
@@ -4269,7 +4270,7 @@ def manage_payment_tracking(request):
         'time_zone': settings.TIME_ZONE,
         'base_query': urlencode(query),
         'team_toggle_query': urlencode({'days': period.key, **({} if include_team else {'team': '1'})}),
-        'review_url': reverse('admin:core_manualpayment_changelist') + '?status__exact=needs_review',
+        'review_url': reverse('manage_receipts'),
     }
     for a in context['actions']:
         a['page_label'] = PAYMENT_PAGE_LABELS.get(a['page'], a['page'].replace('_', ' ').title())
@@ -4338,6 +4339,58 @@ def manage_user_journey(request, user_id):
     }
     context.pop('events')
     return render(request, 'core/manage_user_journey.html', context)
+
+
+@user_passes_test(lambda u: u.is_superuser)
+def manage_receipts(request):
+    """Check InstaPay / Vodafone Cash receipts against the money that arrived; rejecting turns the plan off."""
+    from core import receipts as rc
+
+    tab = request.GET.get('tab', 'todo')
+    tab = tab if tab in dict(rc.TABS) else 'todo'
+    q = request.GET.get('q', '').strip()[:100]
+    back = reverse('manage_receipts') + '?' + urlencode({k: v for k, v in {'tab': tab, 'q': q}.items() if v})
+
+    if request.method == 'POST':
+        receipt = get_object_or_404(ManualPayment.objects.select_related('user'), pk=request.POST.get('id') or 0)
+        action = request.POST.get('action', '')
+        who = f'@{receipt.user.username}'
+        if action == 'approve':
+            payment = rc.approve(receipt, request.user)
+            until = f' Plan runs until {timezone.localtime(payment.expiration_date):%d %b %Y}.' if payment.is_active else ''
+            messages.success(request, f'Approved the receipt from {who}.{until}')
+        elif action == 'reject':
+            reason = rc.reason_text(request.POST.get('reason', ''), request.POST.get('note', ''))
+            if not reason:
+                messages.error(request, 'Pick a reason before rejecting.')
+            else:
+                rc.reject(receipt, request.user, reason)
+                messages.success(request, f'Rejected the receipt from {who}. Their plan from it is off.')
+        elif action == 'reopen':
+            rc.reopen(receipt)
+            messages.success(request, f'The receipt from {who} is back in the queue.')
+        return redirect(back)
+
+    rows = rc.tab_queryset(tab)
+    if q:
+        rows = rc.search(rows, q)
+    shown = rc.annotate(list(rows[:100]))
+    counts = rc.counts()
+
+    def tab_href(key):
+        return reverse('manage_receipts') + '?' + urlencode({k: v for k, v in {'tab': key, 'q': q}.items() if v})
+
+    return render(request, 'core/manage_receipts.html', {
+        'rows': shown,
+        'result_count': rows.count(),
+        'tab': tab,
+        'q': q,
+        'tabs': [{'key': k, 'label': label, 'count': counts[k], 'on': tab == k, 'href': tab_href(k)}
+                 for k, label in rc.TABS],
+        'waiting': rc.waiting(),
+        'counts': counts,
+        'reasons': rc.REJECT_REASONS,
+    })
 
 
 _FREE_EDIT_TABS = [('', 'All'), ('requested', 'Needs action'), ('available', 'Unused'),

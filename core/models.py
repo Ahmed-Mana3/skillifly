@@ -567,6 +567,11 @@ class ManualPayment(models.Model):
     rejection_reason = models.TextField(blank=True, null=True)
     discount_code_used = models.CharField(max_length=50, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # The plan this receipt switched on. Older receipts have none; core/receipts.py matches them by user, amount and time.
+    user_payment = models.ForeignKey('UserPayment', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    # Set when someone on the team looked at the receipt on /manage/receipts/. Empty = still in the review queue.
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(CustomUser, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
 
     def __str__(self):
         return f"{self.user.username} | {self.payment_method} | {self.status}"

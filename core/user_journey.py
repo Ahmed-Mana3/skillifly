@@ -52,6 +52,11 @@ CATEGORIES = [
     ('traction', 'Portfolio visitors'),
 ]
 CATEGORY_LABELS = dict(CATEGORIES)
+
+
+def receipt_href(m):
+    """The receipt's card on /manage/receipts/."""
+    return f'/manage/receipts/?tab=all&q={quote(m.user.username)}#receipt-{m.pk}'
 # What the user did themselves. Emails we sent and visits strangers made are context, not activity.
 USER_DRIVEN = frozenset({'account', 'portfolio', 'payments', 'ai'})
 
@@ -344,7 +349,7 @@ def _payment_rows(user, now):
     if ends and max(ends) <= now:
         rows.append(_ev(max(ends), 'payments', 'Plan ran out, portfolio went offline', tone='bad'))
 
-    receipts = list(ManualPayment.objects.filter(user=user).order_by('created_at'))
+    receipts = list(ManualPayment.objects.filter(user=user).select_related('user', 'reviewed_by').order_by('created_at'))
     for m in receipts:
         tone = {'verified': 'good', 'rejected': 'bad', 'needs_review': 'warn'}.get(m.status, '')
         detail = m.get_status_display()
@@ -353,6 +358,13 @@ def _payment_rows(user, now):
         rows.append(_ev(m.created_at, 'payments',
                         f'Sent a {m.get_payment_method_display()} receipt ({_money(m.amount_expected)} EGP)',
                         detail, tone=tone))
+        if m.reviewed_at:
+            verdict = 'rejected' if m.status == 'rejected' else 'approved'
+            by = f' by {m.reviewed_by.username}' if m.reviewed_by else ''
+            rows.append(_ev(m.reviewed_at, 'payments', f'Receipt {verdict}{by}',
+                            f'{_money(m.amount_expected)} EGP {m.get_payment_method_display()} receipt'
+                            + (': plan switched off' if verdict == 'rejected' else ''),
+                            tone='bad' if verdict == 'rejected' else 'good'))
     return rows, tracking, payments, receipts
 
 
@@ -636,7 +648,7 @@ def _actions(f, segment_key, receipts_to_review, raw, ratings, now):
         out.append({'tone': 'action', 'title': 'Review their payment receipt',
                     'body': f'{m.get_payment_method_display()} receipt for {_money(m.amount_expected)} EGP sent '
                             f'{_ago(m.created_at, now)} is waiting for a person to check it.',
-                    'cta': 'Open receipt', 'href': f'/admin/core/manualpayment/{m.pk}/change/'})
+                    'cta': 'Open receipt', 'href': receipt_href(m)})
     by_segment = {
         'at_risk': ('Send a personal check-in', 'Ask how the portfolio is working for them. A short personal '
                     'note works better than a discount.', 'How is your Skillifly portfolio working for you?'),
@@ -802,7 +814,7 @@ def build_journey(user, now=None):
     }
 
     seg_key, seg_title, seg_tone, seg_body = _segment(facts, now)
-    to_review = [m for m in receipts if m.status in ('needs_review', 'pending')]
+    to_review = [m for m in receipts if m.reviewed_at is None]
     heard = HeardAboutResponse.objects.filter(user=user).first()
 
     # ── KPIs ──
@@ -880,7 +892,7 @@ def build_journey(user, now=None):
                        'status': m.get_status_display(),
                        'tone': {'verified': 'good', 'rejected': 'bad'}.get(m.status, 'warn'),
                        'note': _short(m.rejection_reason or '', 80), 'ends': None,
-                       'href': f'/admin/core/manualpayment/{m.pk}/change/'})
+                       'href': receipt_href(m)})
     ledger.sort(key=lambda r: r['at'], reverse=True)
 
     badges = [(ar.RECENCY_LABELS[recency], 'brand' if recency in ('today', 'week') else 'slate'),

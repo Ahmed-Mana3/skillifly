@@ -463,9 +463,9 @@ landing page's (core/landing/_styles.html): Plus Jakarta Sans + DM Sans, violet,
                     <span><strong>User lookup</strong><small>Anyone's journey, payments and next step</small></span>
                     <span class="mg-tool-end"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
                 </a>
-                <a href="/admin/core/manualpayment/" class="mg-tool">
+                <a href="{% url 'manage_receipts' %}" class="mg-tool">
                     <span class="mg-ico"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zm3 6h6m-6 4h4"/></svg></span>
-                    <span><strong>Payment receipts</strong><small>Approve InstaPay and Vodafone Cash receipts</small></span>
+                    <span><strong>Review receipts</strong><small>Check InstaPay and Vodafone Cash screenshots, reject fakes</small></span>
                     <span class="mg-tool-end">{% if receipts_waiting %}<span class="mg-pill mg-pill--warn">{{ receipts_waiting }}</span>{% endif %}<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></span>
                 </a>
                 <a href="{% url 'manage_free_edits' %}" class="mg-tool">
