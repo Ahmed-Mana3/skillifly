@@ -1,0 +1,38 @@
+# Files Vercel must not upload. Uploads live in R2 and the database in Neon,
+# so none of the local data folders belong in a deployment.
+
+# Local data and secrets
+.env
+.env.*
+!.env.example
+media/
+logs/
+db.sqlite3*
+*.sqlite3
+datadump.json
+sqlite_data.json
+
+# Built or vendored locally (Vercel runs collectstatic itself)
+staticfiles/
+node_modules/
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Not part of the running site
+.git/
+.archify/
+.claude/
+deploy/
+scratch_skills/
+scratch_*.py
+/index.html
+/arabic_landing.html
+/locustfile.py
+/test_gemini.py
+/test_kashier.py
+/deploy_skillifly.sh
+/skillifly_nginx.conf
+/requirements-vps.txt
+*.md

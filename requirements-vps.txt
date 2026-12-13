@@ -1,0 +1,15 @@
+# ============================================================
+#  Skillifly — extra packages for the VPS and for development PCs
+#  Install with: pip install -r requirements-vps.txt
+#  (includes everything in requirements.txt)
+# ============================================================
+-r requirements.txt
+
+# MySQL driver: the VPS database (needs the MySQL client headers to build, so not on Vercel)
+mysqlclient==2.2.8
+
+# WSGI server on the VPS (replaces `runserver`)
+gunicorn==21.2.0
+
+# Browser tests (core.test_*_browser, builder.test_autosave_browser)
+playwright==1.58.0

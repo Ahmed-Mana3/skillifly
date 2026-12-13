@@ -224,3 +224,5 @@ test_gemini.py
 datadump.json
 sqlite_data.json
 db.sqlite3.backup-*
+.vercel
+.env*

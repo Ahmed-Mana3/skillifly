@@ -72,6 +72,17 @@ the latest payment has lapsed (the mock user is exempt). `SKILLIFLY_COUPON_CODE`
 
 ## Deployment
 
-Production runs on an Ubuntu VPS with Gunicorn (unix socket) behind Nginx, systemd, certbot, and WhiteNoise.
-The DB is SQLite or Postgres via `DATABASE_URL`. See `README_PROD.md` and `deploy_skillifly.sh`. Never commit
+There are two deployments. **Vercel** (`vercel deploy --prod` from this folder; project `skillifly`,
+region `fra1`, Neon Postgres via `DATABASE_URL`, media in Cloudflare R2): `vercel.json`, `.vercelignore`,
+`.python-version`, `vercel_build.py` (runs `migrate` on a production build). Vercel installs
+`requirements.txt`; the VPS and dev PCs use `requirements-vps.txt` (adds mysqlclient, gunicorn, Playwright).
+`settings.ON_VERCEL` switches host-only cookies, no log file, inline Celery tasks and `*.vercel.app` as a
+main host. The project folder is read-only there and request bodies are capped at 4.5 MB.
+
+The original production runs on an Ubuntu VPS with Gunicorn (unix socket) behind Nginx, systemd, certbot, and WhiteNoise.
+The app lives in `/var/www/skillifly` (media in `/var/www/skillifly/media`). The DB comes only from
+`DATABASE_URL` (`postgresql://` for Neon, `mysql://` for the old VPS MySQL, `sqlite:///`; no URL = local
+`db.sqlite3`, refused when `DEBUG=False`). Uploads go to `MEDIA_STORAGE=local|r2`: with `r2`, public files are in
+an R2 bucket behind `R2_MEDIA_DOMAIN` and payment receipts in a private bucket (`STORAGES["private"]`,
+`core/storage.py`). `copy_media_to_r2` fills the buckets. See `MIGRATION_NEON_R2.md` and `README_PROD.md`. Never commit
 `.env`, `db.sqlite3`, `media/`, `staticfiles/`, or `logs/`.

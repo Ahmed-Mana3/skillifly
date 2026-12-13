@@ -5,6 +5,8 @@ from datetime import date
 from django.utils.text import slugify
 import uuid
 
+from core.storage import private_storage
+
 # 1. Custom User Model
 class CustomUser(AbstractUser):
     email = models.EmailField(max_length=254, unique=True)
@@ -562,7 +564,7 @@ class ManualPayment(models.Model):
     amount_expected = models.DecimalField(max_digits=8, decimal_places=2)
     payment_method = models.CharField(max_length=20, choices=PAYMENT_METHOD_CHOICES, default='vodafone')
     sender_identifier = models.CharField(max_length=500)          # phone number or instapay handle
-    receipt_image = models.ImageField(upload_to='receipts/')
+    receipt_image = models.ImageField(upload_to='receipts/', storage=private_storage)  # private R2 bucket in production
     status = models.CharField(max_length=20, default='pending', choices=STATUS_CHOICES)
     rejection_reason = models.TextField(blank=True, null=True)
     discount_code_used = models.CharField(max_length=50, null=True, blank=True)

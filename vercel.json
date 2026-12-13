@@ -1,0 +1,30 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "buildCommand": "python vercel_build.py",
+  "functions": {
+    "skillifly/wsgi.py": {
+      "maxDuration": 60
+    }
+  },
+  "redirects": [
+    {
+      "source": "/:path(.*)",
+      "has": [{ "type": "host", "value": "www.skillifly.cloud" }],
+      "destination": "https://skillifly.cloud/:path",
+      "permanent": true
+    },
+    {
+      "source": "/media/:path(.*)",
+      "destination": "https://pub-9a59e91336944d3c911626db26b62999.r2.dev/:path",
+      "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": ".*\\.vercel\\.app" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    }
+  ]
+}

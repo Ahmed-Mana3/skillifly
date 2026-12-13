@@ -1,20 +1,22 @@
 # ============================================================
 #  Skillifly — Python Dependencies
-#  Install with: pip install -r requirements.txt
+#  Vercel installs exactly this file. On the VPS or a dev PC use
+#  requirements-vps.txt, which adds what only a server/dev machine needs
+#  (MySQL driver, gunicorn, Playwright for browser tests).
 #
-#  Database note: currently using SQLite (default).
-#  When migrating to PostgreSQL, add: psycopg2-binary==2.9.9
+#  Database: chosen by DATABASE_URL (postgres:// for Neon, mysql://, or
+#  sqlite:///). No DATABASE_URL = local SQLite file. See skillifly/settings.py.
 # ============================================================
 
 # Core Django framework
 Django==5.2.8
 
-# MySQL driver — required by DATABASES when DATABASE_URL is set
-# (django.db.backends.mysql in skillifly/settings.py).
-mysqlclient==2.2.8
+# Database driver: PostgreSQL (Neon). The MySQL driver is in requirements-vps.txt.
+psycopg[binary]==3.3.9
 
-# WSGI server for production (replaces `runserver`)
-gunicorn==21.2.0
+# Media files on Cloudflare R2 (S3-compatible), switched on by MEDIA_STORAGE=r2
+django-storages[s3]==1.14.6
+boto3==1.44.11
 
 # Load environment variables from .env file
 python-dotenv==1.2.1
@@ -25,11 +27,10 @@ whitenoise==6.6.0
 # Django authentication (email/social login)
 django-allauth==65.15.1
 
-# Async task queue (PDF export)
+# Async task queue (runs inline on Vercel, where there is no worker)
 celery==5.6.3
 redis==7.4.0
 django-celery-results==2.6.0
-playwright==1.58.0
 
 # HTTP request library (used internally)
 requests==2.32.5

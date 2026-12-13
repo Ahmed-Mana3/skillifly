@@ -59,6 +59,23 @@ ALLOWED_HOSTS = ["*"]
 
 SITE_ID = int(os.environ.get("DJANGO_SITE_ID", "1"))
 
+# Vercel sets VERCEL=1 while building and while serving. There the project folder is read-only,
+# there is no worker process and the site answers on <project>.vercel.app.
+ON_VERCEL = bool(os.environ.get("VERCEL"))
+VERCEL_HOSTS = [
+    h for h in (
+        os.environ.get(name, "").strip().lower()
+        for name in ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_URL", "VERCEL_BRANCH_URL")
+    ) if h
+]
+
+# Hosts that are the Skillifly site itself (never a user's custom domain), in addition to the
+# built-in list in core.middleware.CustomDomainMiddleware. Comma-separated in DJANGO_EXTRA_MAIN_HOSTS.
+EXTRA_MAIN_HOSTS = frozenset(
+    [h.strip().lower() for h in os.environ.get("DJANGO_EXTRA_MAIN_HOSTS", "").split(",") if h.strip()]
+    + VERCEL_HOSTS
+)
+
 # ---------------------------------------------------------------------------
 # Applications
 # ---------------------------------------------------------------------------
@@ -113,7 +130,14 @@ MIDDLEWARE = [
 ]
 
 # Share sessions across subdomains
-if DEBUG:
+_cookie_domain = os.environ.get("DJANGO_COOKIE_DOMAIN")
+if _cookie_domain is not None or ON_VERCEL:
+    # DJANGO_COOKIE_DOMAIN=.example.com shares cookies across subdomains; empty (the default on
+    # Vercel) keeps them on the exact host, which is what a *.vercel.app address needs: browsers
+    # refuse a cookie for '.skillifly.cloud' there, and sign-in would silently fail.
+    SESSION_COOKIE_DOMAIN = (_cookie_domain or "").strip() or None
+    CSRF_COOKIE_DOMAIN = SESSION_COOKIE_DOMAIN
+elif DEBUG:
     # Browsers block cross-subdomain cookies on 'localhost'.
     # To test locally, access the site via http://lvh.me:8000 instead of localhost.
     SESSION_COOKIE_DOMAIN = '.lvh.me'
@@ -148,27 +172,72 @@ WSGI_APPLICATION = 'skillifly.wsgi.application'
 # ---------------------------------------------------------------------------
 # Database
 # ---------------------------------------------------------------------------
-# Production: set DATABASE_URL=postgres://user:password@host:5432/dbname
-# Development: falls back to SQLite automatically.
+# Chosen entirely by DATABASE_URL (no credentials in this file):
+#   postgresql://user:pass@ep-xxx-pooler.region.aws.neon.tech/dbname?sslmode=require   (Neon)
+#   mysql://user:pass@127.0.0.1:3306/dbname                                              (old VPS MySQL)
+#   sqlite:///D:/path/to/file.sqlite3                                                    (rehearsals)
+# Special characters in the password must be percent-encoded (# -> %23, @ -> %40, / -> %2F).
+# No DATABASE_URL: local db.sqlite3, which is refused when DJANGO_DEBUG=False so production can
+# never silently come up on an empty database.
 
-_db_url = os.environ.get("DATABASE_URL", "")
+from django.core.exceptions import ImproperlyConfigured
 
+
+def _database_from_url(url: str) -> dict:
+    from urllib.parse import parse_qsl, unquote, urlparse
+
+    p = urlparse(url.strip())
+    scheme = p.scheme.lower()
+    if scheme in ("sqlite", "sqlite3"):
+        path = unquote(p.path)
+        if len(path) > 2 and path[0] == "/" and path[2] == ":":  # sqlite:///C:/x.db -> C:/x.db
+            path = path[1:]
+        if not path:
+            raise ImproperlyConfigured("DATABASE_URL sqlite:/// needs a file path")
+        return {"ENGINE": "django.db.backends.sqlite3", "NAME": path}
+
+    try:
+        port, bad_port = p.port, False
+    except ValueError:  # e.g. an unencoded ':' in the password
+        port, bad_port = None, True
+    name = unquote(p.path.lstrip("/"))
+    if bad_port or p.fragment or not p.hostname or not name:
+        raise ImproperlyConfigured(
+            "DATABASE_URL is not a valid database address (it needs user, host and database name). "
+            "If the password contains # @ / : or %, percent-encode them (# -> %23)."
+        )
+    db = {
+        "NAME": name,
+        "USER": unquote(p.username or ""),
+        "PASSWORD": unquote(p.password or ""),
+        "HOST": p.hostname,
+        "PORT": str(port or ""),
+        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
+        "CONN_HEALTH_CHECKS": True,
+    }
+    if scheme in ("postgres", "postgresql", "pgsql"):
+        db["ENGINE"] = "django.db.backends.postgresql"
+        # libpq options from the query string (Neon gives sslmode=require&channel_binding=require).
+        db["OPTIONS"] = dict(parse_qsl(p.query))
+        if p.hostname not in ("localhost", "127.0.0.1", "::1"):
+            db["OPTIONS"].setdefault("sslmode", "require")
+        if "-pooler." in p.hostname:
+            # Neon's pooled endpoint is PgBouncer in transaction mode: server-side cursors break there.
+            db["DISABLE_SERVER_SIDE_CURSORS"] = True
+    elif scheme == "mysql":
+        db["ENGINE"] = "django.db.backends.mysql"
+    else:
+        raise ImproperlyConfigured(f"DATABASE_URL scheme '{scheme}' is not supported (use postgresql, mysql or sqlite)")
+    return db
+
+
+_db_url = os.environ.get("DATABASE_URL", "").strip()
 if _db_url:
-    # Parse a postgres://user:pass@host:port/dbname URI
-    import urllib.parse as _urlparse
-    _parsed = _urlparse.urlparse(_db_url)
-    DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'skillifly',
-        'USER': 'skillifly_user',
-        'PASSWORD': '#dev.ahmed.medhaT1#',
-        'HOST': '127.0.0.1',
-        'PORT': '3306',
-        }
-}
+    DATABASES = {"default": _database_from_url(_db_url)}
 else:
-    # SQLite fallback for local development — do NOT use in production.
+    if not DEBUG:
+        raise ImproperlyConfigured("DATABASE_URL must be set when DJANGO_DEBUG=False")
+    # Local development only.
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -212,16 +281,85 @@ STATICFILES_DIRS = [
     os.path.join(BASE_DIR, 'static'),
 ]
 
-# WhiteNoise compressed manifest storage for production fingerprinting.
-STATICFILES_STORAGE = (
-    "whitenoise.storage.CompressedManifestStaticFilesStorage"
-    if not DEBUG
-    else "django.contrib.staticfiles.storage.StaticFilesStorage"
-)
-
-# User-uploaded files — served by Nginx in production.
+# User-uploaded files. MEDIA_ROOT stays the local folder (dev, tests, and the source for
+# `copy_media_to_r2`); MEDIA_URL changes to the R2 domain when MEDIA_STORAGE=r2.
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+# Where uploads live:
+#   MEDIA_STORAGE=local (default) -> MEDIA_ROOT on this server, served by Nginx at /media/
+#   MEDIA_STORAGE=r2              -> Cloudflare R2: public files in R2_MEDIA_BUCKET behind
+#                                    R2_MEDIA_DOMAIN, payment receipts in R2_PRIVATE_BUCKET
+#                                    (never public; admins get links that expire after an hour)
+# The "private" storage holds payment receipts (ManualPayment.receipt_image).
+# Static files keep plain StaticFilesStorage, which is what production has been using
+# (the old STATICFILES_STORAGE setting was removed in Django 5.1 and had no effect).
+MEDIA_STORAGE = os.environ.get("MEDIA_STORAGE", "local").strip().lower()
+
+R2_ACCOUNT_ID = os.environ.get("R2_ACCOUNT_ID", "") or os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+R2_ACCESS_KEY_ID = os.environ.get("R2_ACCESS_KEY_ID", "")
+R2_SECRET_ACCESS_KEY = os.environ.get("R2_SECRET_ACCESS_KEY", "")
+R2_MEDIA_BUCKET = os.environ.get("R2_MEDIA_BUCKET", "")
+R2_PRIVATE_BUCKET = os.environ.get("R2_PRIVATE_BUCKET", "")
+R2_MEDIA_DOMAIN = os.environ.get("R2_MEDIA_DOMAIN", "").strip().strip("/").removeprefix("https://")
+
+
+def _r2_options(bucket: str, public: bool) -> dict:
+    """django-storages S3 options for one R2 bucket (also used by `copy_media_to_r2`)."""
+    from botocore.config import Config
+
+    opts = {
+        "bucket_name": bucket,
+        "access_key": R2_ACCESS_KEY_ID,
+        "secret_key": R2_SECRET_ACCESS_KEY,
+        "endpoint_url": f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com",
+        "region_name": "auto",
+        "default_acl": None,          # R2 has no object ACLs; access is per bucket
+        "file_overwrite": False,      # same behaviour as local storage: never replace a file
+        # Only send checksums when the API requires them (R2 rejected boto3's newer default ones).
+        "client_config": Config(
+            signature_version="s3v4",
+            request_checksum_calculation="when_required",
+            response_checksum_validation="when_required",
+            retries={"max_attempts": 5, "mode": "standard"},
+        ),
+    }
+    if public:
+        opts.update({
+            "custom_domain": R2_MEDIA_DOMAIN,
+            "querystring_auth": False,
+            "object_parameters": {"CacheControl": "public, max-age=2592000"},
+        })
+    else:
+        opts.update({"querystring_auth": True, "querystring_expire": 3600})
+    return opts
+
+
+_R2_REQUIRED = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY",
+                "R2_MEDIA_BUCKET", "R2_PRIVATE_BUCKET", "R2_MEDIA_DOMAIN")
+_r2_missing = [n for n in _R2_REQUIRED if not globals()[n]]
+# Built whenever R2 is configured, even with MEDIA_STORAGE=local, so `copy_media_to_r2`
+# can fill the buckets before the switch.
+R2_PUBLIC_OPTIONS = None if _r2_missing else _r2_options(R2_MEDIA_BUCKET, public=True)
+R2_PRIVATE_OPTIONS = None if _r2_missing else _r2_options(R2_PRIVATE_BUCKET, public=False)
+
+if MEDIA_STORAGE == "r2":
+    if _r2_missing:
+        raise ImproperlyConfigured(f"MEDIA_STORAGE=r2 but these are not set: {', '.join(_r2_missing)}")
+    MEDIA_URL = f"https://{R2_MEDIA_DOMAIN}/"
+    STORAGES = {
+        "default": {"BACKEND": "storages.backends.s3.S3Storage", "OPTIONS": R2_PUBLIC_OPTIONS},
+        "private": {"BACKEND": "storages.backends.s3.S3Storage", "OPTIONS": R2_PRIVATE_OPTIONS},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+elif MEDIA_STORAGE == "local":
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "private": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+else:
+    raise ImproperlyConfigured(f"MEDIA_STORAGE must be 'local' or 'r2', not '{MEDIA_STORAGE}'")
 
 
 # ---------------------------------------------------------------------------
@@ -269,7 +407,10 @@ RESERVED_USERNAMES = frozenset({
 ACCOUNT_USERNAME_BLACKLIST = sorted(RESERVED_USERNAMES)
 
 # Absolute base URL used in emails (nudges link back to the site).
-SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "https://skillifly.cloud").rstrip("/")
+_default_site_url = "https://skillifly.cloud"
+if ON_VERCEL and os.environ.get("VERCEL_PROJECT_PRODUCTION_URL"):
+    _default_site_url = "https://" + os.environ["VERCEL_PROJECT_PRODUCTION_URL"].strip()
+SITE_BASE_URL = os.environ.get("SITE_BASE_URL", _default_site_url).rstrip("/")
 
 # Name used in the personal "quick question" nudge email ("I'm <name>, I built Skillifly").
 # Leave empty to send it as "We built Skillifly".
@@ -282,6 +423,8 @@ SOCIALACCOUNT_AUTO_SIGNUP = False
 SOCIALACCOUNT_QUERY_EMAIL = True
 SOCIALACCOUNT_EMAIL_REQUIRED = True
 SOCIALACCOUNT_ADAPTER = "core.adapters.SkilliflySocialAccountAdapter"
+# Seconds to wait for Google per attempt (default 5); the adapter retries a stalled connection.
+SOCIALACCOUNT_REQUESTS_TIMEOUT = int(os.environ.get("SOCIALACCOUNT_REQUESTS_TIMEOUT", "8"))
 
 # Google OAuth2 — credentials come exclusively from environment variables.
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
@@ -371,7 +514,8 @@ CELERY_RESULT_SERIALIZER = "json"
 
 # In development, run tasks synchronously (no worker required).
 # In production, set CELERY_TASK_ALWAYS_EAGER=0 and run a Celery worker.
-CELERY_TASK_ALWAYS_EAGER = _env_bool("CELERY_TASK_ALWAYS_EAGER", default=DEBUG)
+# Vercel has no worker process, so tasks always run inline there.
+CELERY_TASK_ALWAYS_EAGER = ON_VERCEL or _env_bool("CELERY_TASK_ALWAYS_EAGER", default=DEBUG)
 
 # ---------------------------------------------------------------------------
 # Security Hardening (always on, tightened in production)
@@ -398,7 +542,7 @@ if not DEBUG:
         o.strip()
         for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
         if o.strip()
-    ]
+    ] + [f"https://{h}" for h in VERCEL_HOSTS]
 
     # Custom domains are added dynamically at runtime by
     # core.middleware.DynamicCsrfTrustedOriginsMiddleware so that
@@ -440,7 +584,14 @@ else:
 # Writes INFO+ to stdout (captured by systemd/journald on the VPS)
 # and WARNING+ to a rotating file for persistence.
 LOGS_DIR = os.path.join(BASE_DIR, "logs")
-os.makedirs(LOGS_DIR, exist_ok=True)
+# No log file where the project folder is read-only (Vercel): stdout goes to the platform's logs.
+_LOG_TO_FILE = not ON_VERCEL
+if _LOG_TO_FILE:
+    try:
+        os.makedirs(LOGS_DIR, exist_ok=True)
+    except OSError:
+        _LOG_TO_FILE = False
+_APP_LOG_HANDLERS = ["console", "file"] if _LOG_TO_FILE else ["console"]
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -484,22 +635,24 @@ LOGGING = {
     },
     "loggers": {
         "django": {
-            "handlers": ["console", "file"],
+            "handlers": _APP_LOG_HANDLERS,
             "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO"),
             "propagate": False,
         },
         "django.request": {
-            "handlers": ["console", "file"],
+            "handlers": _APP_LOG_HANDLERS,
             "level": "ERROR",
             "propagate": False,
         },
         "core": {
-            "handlers": ["console", "file"],
+            "handlers": _APP_LOG_HANDLERS,
             "level": "INFO",
             "propagate": False,
         },
     },
 }
+if not _LOG_TO_FILE:
+    del LOGGING["handlers"]["file"]
 
 # ---------------------------------------------------------------------------
 # CKEditor 5 Configuration

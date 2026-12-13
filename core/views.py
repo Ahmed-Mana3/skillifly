@@ -5011,11 +5011,25 @@ def image_thumb(request, name, size):
     resizes the original once with Pillow, caches the result under
     MEDIA_ROOT/_thumbs/<size>/..., and serves it with long-lived cache
     headers. On any failure it falls back to the original file.
+
+    With MEDIA_STORAGE=r2 the thumbnail is cached in R2 and the browser is
+    redirected to it on the media domain, instead of streaming it through
+    this server.
     """
-    from django.http import FileResponse, Http404
+    from django.http import FileResponse, Http404, HttpResponseRedirect
     from django.core.files.storage import default_storage
     from PIL import Image
+    import hashlib
     import io
+
+    def thumb_response(thumb_name):
+        if settings.MEDIA_STORAGE == "r2":
+            resp = HttpResponseRedirect(default_storage.url(thumb_name))
+            resp["Cache-Control"] = "public, max-age=86400"
+            return resp
+        resp = FileResponse(default_storage.open(thumb_name, "rb"))
+        resp["Cache-Control"] = "public, max-age=31536000, immutable"
+        return resp
 
     try:
         size = int(size)
@@ -5035,10 +5049,17 @@ def image_thumb(request, name, size):
 
     thumb_name = f"_thumbs/{size}/{rel}"
 
+    # On R2 every exists() is a network round trip, so remember thumbnails we've seen for a day.
+    from django.core.cache import cache
+    seen_key = "thumb-seen:" + hashlib.sha1(thumb_name.encode("utf-8")).hexdigest()
+    on_r2 = settings.MEDIA_STORAGE == "r2"
+    if on_r2 and cache.get(seen_key):
+        return thumb_response(thumb_name)
+
     if default_storage.exists(thumb_name):
-        resp = FileResponse(default_storage.open(thumb_name, "rb"))
-        resp["Cache-Control"] = "public, max-age=31536000, immutable"
-        return resp
+        if on_r2:
+            cache.set(seen_key, 1, 86400)
+        return thumb_response(thumb_name)
 
     if not default_storage.exists(rel):
         raise Http404("File not found")
@@ -5057,13 +5078,12 @@ def image_thumb(request, name, size):
                 img.save(buf, "JPEG", quality=82, optimize=True, progressive=True)
             buf.seek(0)
             default_storage.save(thumb_name, buf)
-        resp = FileResponse(default_storage.open(thumb_name, "rb"))
-        resp["Cache-Control"] = "public, max-age=31536000, immutable"
-        return resp
+        if on_r2:
+            cache.set(seen_key, 1, 86400)
+        return thumb_response(thumb_name)
     except Exception:
         logger.exception("image_thumb failed for %s (size=%s), serving original", rel, size)
-        from django.http import HttpResponseRedirect
-        return HttpResponseRedirect(settings.MEDIA_URL + rel)
+        return HttpResponseRedirect(default_storage.url(rel))
 
 # ===========================================================================
 # Video uploads (Cloudflare Stream, direct-to-provider via tus)

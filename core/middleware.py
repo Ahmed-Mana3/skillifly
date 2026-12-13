@@ -78,7 +78,12 @@ class CustomDomainMiddleware:
 
         host = request.get_host().split(':')[0].lower()
 
-        if host not in self.MAIN_DOMAINS:
+        is_main = (
+            host in self.MAIN_DOMAINS
+            or host in getattr(settings, 'EXTRA_MAIN_HOSTS', ())
+            or (getattr(settings, 'ON_VERCEL', False) and host.endswith('.vercel.app'))
+        )
+        if not is_main:
             try:
                 # Route any known custom domain — verified or not — to the
                 # correct user's portfolio.  The is_active flag is used only
