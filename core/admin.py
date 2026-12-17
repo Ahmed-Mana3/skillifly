@@ -3,7 +3,7 @@ from core.models import (
     CustomUser, UserAccount, Category, Theme, Profile, PersonalInfo, 
     Experience, Education, Skill, Project, Link, 
     Subscription, UserPayment, DiscountCode, SiteSettings, 
-    Review, ClientReview, Showcase, SEOSettings, CustomDomain, ManualPayment,
+    Review, ClientReview, Showcase, SEOSettings, CustomDomain, ManualPayment, StoragePack,
     PaymentTrackingEvent, ActivationEvent, NudgeLog, FreeEdit, ClientService,
 )
 
@@ -29,6 +29,7 @@ admin.site.register(Project)
 admin.site.register(Link)
 admin.site.register(Subscription)
 admin.site.register(UserPayment)
+admin.site.register(StoragePack)
 admin.site.register(DiscountCode)
 admin.site.register(SiteSettings)
 admin.site.register(SEOSettings)

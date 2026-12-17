@@ -215,6 +215,7 @@
   </header>
 
   {% include "dashboard/_video_countdown.html" %}
+  {% include "dashboard/_annual_upsell.html" %}
 
   <!-- Status strip -->
   <section id="visibility" aria-label="Portfolio status"
@@ -395,9 +396,10 @@
           <a href="{% url 'upload_video' %}" class="sf-row group">
             <div class="sf-chip tint-blue"><i data-lucide="upload-cloud"></i></div>
             <div class="min-w-0 flex-1">
-              <h3 class="text-[14px] font-bold text-black" style="font-family:'Syne',sans-serif;">Upload a video</h3>
-              <p class="text-[12.5px] text-slate-700 font-medium mt-0.5">Add a new video straight to your account.</p>
+              <h3 class="text-[14px] font-bold text-black flex items-center gap-2" style="font-family:'Syne',sans-serif;">Upload a video <span style="font-family:'DM Sans',sans-serif;" class="inline-flex shrink-0 items-center rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-white shadow-sm shadow-violet-500/30">New</span></h3>
+              <p class="text-[12.5px] text-slate-700 font-medium mt-0.5" id="upload-row-note">{% if upload_plan_state == 'annual' %}{{ storage_quota_label }} of video storage, {{ storage_used_label }} used.{% elif upload_plan_state == 'monthly' %}10 GB of video storage with the annual plan.{% else %}The annual plan comes with 10 GB of video storage.{% endif %}</p>
             </div>
+            {% if upload_plan_state == 'monthly' %}<span class="sf-pill pill-warn sf-tool-status">Upgrade</span>{% endif %}
             <span class="go"><i data-lucide="chevron-right" class="!h-[18px] !w-[18px]"></i></span>
           </a>
 

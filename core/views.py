@@ -3482,6 +3482,10 @@ def _dashboard_context(request):
         'welcome_url': welcome_url,
         'next_step': next_step,
         'video_countdown': video_access.deletion_countdown(request.user),
+        'storage_countdown': video_access.storage_countdown(request.user),
+        'upload_plan_state': _upload_plan_state(request.user),
+        'storage_quota_label': _format_bytes(request.user.storage_quota_bytes).replace('.0', ''),
+        'storage_used_label': _format_bytes(request.user.storage_used_bytes),
     }
 
 def _require_verified_email(request, next_url, arabic=False):
@@ -5121,6 +5125,30 @@ def _format_bytes(num_bytes):
     return f'{value:.1f} PB'
 
 
+def _upload_plan_state(user):
+    """'annual', 'monthly' (a running plan without uploads) or 'none'."""
+    if user.has_active_annual_plan:
+        return 'annual'
+    return 'monthly' if user.has_active_subscription else 'none'
+
+
+def _storage_packs(user):
+    """Bought storage still running or recently ended, with whether it can be renewed now."""
+    from datetime import timedelta
+
+    from . import video_access
+    now = timezone.now()
+    packs = list(user.storage_packs.filter(status='paid', expires_at__gt=now - timedelta(days=settings.VIDEO_RETENTION_DAYS))
+                 .order_by('expires_at'))
+    for p in packs:
+        p.upcoming = p.starts_at > now
+        p.ended = p.expires_at <= now
+        p.can_renew = video_access.renewable_pack(user, p.pk) is not None
+        p.renewed = p.renewals.filter(status='paid').exists()
+    # An ended pack that was renewed has nothing left to say.
+    return [p for p in packs if not (p.ended and p.renewed)]
+
+
 def _upload_video_context(request):
     """Shared context for the English and Arabic upload pages."""
     from . import r2_video, video_access
@@ -5145,6 +5173,9 @@ def _upload_video_context(request):
         'has_annual_plan': user.has_active_annual_plan,
         'theme_plays_uploads': video_access.theme_plays_uploads(profile),
         'video_countdown': video_access.deletion_countdown(user),
+        'storage_countdown': video_access.storage_countdown(user),
+        'storage_packs': _storage_packs(user),
+        'plan_state': _upload_plan_state(user),
         'projects': user.projects.all(),
         'my_videos': user.videos.exclude(storage='r2', status='pending').select_related('project'),
     }
@@ -5183,8 +5214,8 @@ def _upload_error(request, code, status):
         'too_long': (f'Videos can be up to {settings.VIDEO_MAX_DURATION_SECONDS // 60} minutes long.',
                      f'الحد الأقصى لمدة الفيديو هو {settings.VIDEO_MAX_DURATION_SECONDS // 60} دقيقة.'),
         'too_large_frame': ('Videos can be up to 1080p.', 'أعلى دقة مسموحة هي 1080p.'),
-        'quota_exceeded': ('There is not enough space left. Delete a video to make room.',
-                           'المساحة المتبقية لا تكفي. احذف أحد الفيديوهات لتوفير مساحة.'),
+        'quota_exceeded': ('There is not enough space left. Delete a video or add more storage.',
+                           'المساحة المتبقية لا تكفي. احذف أحد الفيديوهات أو زوّد مساحتك.'),
         'unavailable': ('Video uploads are not available right now. Please try again later.',
                         'رفع الفيديو غير متاح حاليًا. من فضلك حاول لاحقًا.'),
         'project_missing': ('That project could not be found.', 'تعذّر العثور على هذا المشروع.'),
@@ -5411,7 +5442,8 @@ def video_cleanup_task(request):
     if not settings.CRON_SECRET or not hmac.compare_digest(
             request.headers.get('Authorization', '').encode(), expected.encode()):
         return HttpResponseForbidden()
-    return JsonResponse({'expired': video_access.purge_expired(), 'abandoned': video_access.purge_abandoned()})
+    return JsonResponse({'expired': video_access.purge_expired(), 'overflow': video_access.purge_overflow(),
+                         'abandoned': video_access.purge_abandoned()})
 
 
 @login_required

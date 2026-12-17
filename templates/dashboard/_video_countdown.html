@@ -1,10 +1,11 @@
-{% comment %}
-"Your videos will be deleted in N days" label, shown once the annual plan has ended.
-Needs `video_countdown` (core.video_access.deletion_countdown); renders nothing when it is None.
+{% load pricing %}{% comment %}
+"Your videos will be deleted in N days" labels. Each renders nothing when its variable is None:
+  video_countdown    the annual plan ended (core.video_access.deletion_countdown)
+  storage_countdown  extra storage ended and the videos no longer fit (core.video_access.storage_countdown)
 
   {% include "dashboard/_video_countdown.html" with ar=True %}
 {% endcomment %}
-{% if video_countdown %}{% with n=video_countdown.days_left c=video_countdown.count %}
+{% if video_countdown or storage_countdown %}
 <style>
   .vc { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding: 18px 22px; border-radius: 20px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; }
   .vc.is-urgent { background: #fff1f2; border-color: #fecdd3; color: #881337; }
@@ -19,6 +20,8 @@ Needs `video_countdown` (core.video_access.deletion_countdown); renders nothing 
   .vc__cta { flex-shrink: 0; }
   @media (max-width: 640px) { .vc__cta { width: 100%; justify-content: center; } }
 </style>
+{% endif %}
+{% if video_countdown %}{% with n=video_countdown.days_left c=video_countdown.count %}
 <section class="vc {% if video_countdown.urgent %}is-urgent{% endif %} mb-8" id="video-countdown" role="status">
   {% if n %}
   <div class="vc__days">
@@ -37,5 +40,26 @@ Needs `video_countdown` (core.video_access.deletion_countdown); renders nothing 
     <div class="vc__bar" aria-hidden="true"><span style="width: {{ video_countdown.left_pct }}%;"></span></div>
   </div>
   <a href="{% if ar %}{% url 'arabic_payment' %}{% else %}{% url 'payment' %}{% endif %}" class="btn-primary btn-sm vc__cta">{% if ar %}جدّد الاشتراك السنوي{% else %}Renew annual plan{% endif %}</a>
+</section>
+{% endwith %}{% endif %}
+{% if storage_countdown %}{% with n=storage_countdown.days_left c=storage_countdown.count %}
+<section class="vc {% if storage_countdown.urgent %}is-urgent{% endif %} mb-8" id="storage-countdown" role="status">
+  {% if n %}
+  <div class="vc__days">
+    <span class="vc__num">{{ n }}</span>
+    <span class="vc__unit">{% if ar %}{% if n >= 3 and n <= 10 %}أيام{% elif n <= 2 %}يوم{% else %}يومًا{% endif %}{% else %}day{{ n|pluralize }} left{% endif %}</span>
+  </div>
+  {% endif %}
+  <div class="vc__body">
+    {% if ar %}
+    <p class="vc__title">انتهت مساحتك الإضافية، و{% if c == 1 %}فيديو واحد{% elif c == 2 %}فيديوهان{% elif c <= 10 %}{{ c }} فيديوهات{% else %}{{ c }} فيديو{% endif %} فوق الحد المسموح</p>
+    <p class="vc__text">جدّد المساحة قبل <span dir="ltr">{{ storage_countdown.delete_at|date:"j/n/Y" }}</span> وإلا ستُحذف أحدث الفيديوهات الزائدة نهائيًا. يمكنك أيضًا أن تختار بنفسك ما تحذفه من <a href="{% url 'arabic_upload_video' %}" class="underline">قائمة فيديوهاتك</a>. حتى ذلك الوقت تبقى كلها شغّالة، لكن لا يمكنك رفع جديد.</p>
+    {% else %}
+    <p class="vc__title">Your extra storage has ended and {{ c }} video{{ c|pluralize }} no longer fit{{ c|pluralize:"s," }}</p>
+    <p class="vc__text">Renew before {{ storage_countdown.delete_at|date:"j M Y" }}, or your newest videos over the limit are deleted for good. You can also choose what to delete yourself in <a href="{% url 'upload_video' %}" class="underline">your videos</a>. Until then everything keeps playing, but you cannot upload more.</p>
+    {% endif %}
+    <div class="vc__bar" aria-hidden="true"><span style="width: {{ storage_countdown.left_pct }}%;"></span></div>
+  </div>
+  <a href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}{% if storage_countdown.pack.status == 'paid' %}?renew={{ storage_countdown.pack.pk|stringformat:'d' }}{% endif %}" class="btn-primary btn-sm vc__cta">{% if ar %}جدّد المساحة · {% price 'storage_10gb' %} جنيه{% else %}Renew storage · {% price 'storage_10gb' %} EGP{% endif %}</a>
 </section>
 {% endwith %}{% endif %}

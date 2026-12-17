@@ -1,5 +1,5 @@
 {% extends "core/base.html" %}
-{% load static %}
+{% load static pricing %}
 
 {% block title %}الترقية إلى خطة برو — Skillifly{% endblock %}
 
@@ -211,11 +211,18 @@
       <div class="mb-6">
         <p class="text-sm font-bold text-slate-500 tracking-widest mb-2">شهريًا</p>
         <div class="flex items-end gap-1 mb-1">
-          <span class="text-4xl font-bold text-black">99</span>
+          <span class="text-4xl font-bold text-black">{% price 'monthly' %}</span>
           <span class="text-slate-500 mb-1.5 font-medium">جنيه/شهر</span>
         </div>
         <p class="text-sm text-slate-400 font-medium">يُدفع شهريًا.</p>
       </div>
+      <ul class="space-y-2.5 text-sm font-medium mb-7" id="monthly-features">
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span>معرض منشور على رابطك الخاص</span></li>
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span>كل التصاميم المميزة</span></li>
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span>التحليلات والنطاق الخاص و SEO</span></li>
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span>مساعد Skillifly AI</span></li>
+        <li class="flex items-start gap-2.5 text-slate-400"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg><span>روابط فيديو فقط، بدون رفع</span></li>
+      </ul>
       <button class="btn-ghost w-full justify-center" data-pf-action="plan_monthly" data-pf-plan="monthly" onclick="goToPayment('monthly')">اختر الخطة الشهرية</button>
     </div>
 
@@ -230,12 +237,17 @@
       <div class="mb-6">
         <p class="text-sm font-bold text-purple-600 tracking-widest mb-2">سنويًا</p>
         <div class="flex items-end gap-1 mb-1">
-          <span class="text-4xl font-bold" style="font-family: 'Cairo', sans-serif;">449</span>
+          <span class="text-4xl font-bold" style="font-family: 'Cairo', sans-serif;">{% price 'pro_annual' %}</span>
           <span class="text-gray-400 mb-1.5">جنيه/سنة</span>
         </div>
-        <p class="text-sm text-emerald-600 font-bold">وفّر 739 جنيهًا عن الاشتراك الشهري</p>
+        <p class="text-sm text-emerald-600 font-bold">وفّر {% annual_saving %} جنيهًا عن الاشتراك الشهري</p>
       </div>
 
+      <ul class="space-y-2.5 text-sm font-medium mb-7" id="annual-features">
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span><b>كل ما في الخطة الشهرية</b>، بالإضافة إلى:</span></li>
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span><b>10 جيجابايت مساحة تخزين للفيديو</b>: ارفع أعمالك وشغّلها في معرضك <span class="inline-block align-middle ms-1 px-2 py-0.5 rounded-full text-[11px] font-bold text-white" style="background:#7C3AED;">جديد</span></span></li>
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span>زوّد 10 جيجابايت في أي وقت مقابل {% price 'storage_10gb' %} جنيه في السنة</span></li>
+      </ul>
       <button class="btn-primary w-full justify-center py-3.5" data-pf-action="plan_annual" data-pf-plan="pro_annual" onclick="goToPayment('pro_annual')">
         اختر الخطة السنوية
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

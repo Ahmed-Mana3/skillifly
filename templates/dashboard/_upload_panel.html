@@ -1,4 +1,4 @@
-{% load static %}{% comment %}
+{% load static pricing %}{% comment %}
 The whole "Upload a video" page body, shared by upload_video.html and arabic_upload_video.html
 (is_arabic_page picks the language). Behaviour: static/js/video_upload.js + video_prepare.js.
 {% endcomment %}
@@ -27,7 +27,7 @@ The whole "Upload a video" page body, shared by upload_video.html and arabic_upl
     "cancelled": "تم إلغاء الرفع.", "deleteLabel": "حذف", "deleteSure": "تأكيد الحذف النهائي؟",
     "errType": "هذا الملف لا يبدو فيديو. من فضلك اختر ملف فيديو.", "errEmpty": "يبدو أن هذا الملف فارغ.",
     "errCodec": "متصفحك لا يستطيع قراءة هذا الفيديو. صدّره من برنامج المونتاج بصيغة MP4 (H.264) ثم حاول مرة أخرى.",
-    "errLong": "مدة الفيديو أطول من المسموح (ساعة واحدة).", "errQuota": "المساحة المتبقية لا تكفي لهذا الفيديو. احذف فيديو آخر لتوفير مساحة.",
+    "errLong": "مدة الفيديو أطول من المسموح (ساعة واحدة).", "errQuota": "المساحة المتبقية لا تكفي لهذا الفيديو. احذف فيديو آخر أو زوّد مساحتك.",
     "errDisk": "لا توجد مساحة فارغة كافية على جهازك لتجهيز الفيديو.",
     "errNetwork": "انقطع الاتصال. من فضلك حاول مرة أخرى.", "errGeneric": "حدث خطأ من جهتنا. من فضلك حاول مرة أخرى."
   }</script>
@@ -42,7 +42,7 @@ The whole "Upload a video" page body, shared by upload_video.html and arabic_upl
     "cancelled": "Upload cancelled.", "deleteLabel": "Delete", "deleteSure": "Delete for good?",
     "errType": "That does not look like a video file. Please choose a video.", "errEmpty": "That file looks empty.",
     "errCodec": "Your browser cannot read this video. Export it from your editing software as MP4 (H.264) and try again.",
-    "errLong": "This video is longer than the one hour limit.", "errQuota": "There is not enough space left for this video. Delete another one to make room.",
+    "errLong": "This video is longer than the one hour limit.", "errQuota": "There is not enough space left for this video. Delete another one or add more storage.",
     "errDisk": "Your device does not have enough free space to prepare this video.",
     "errNetwork": "We lost the connection. Please try again.", "errGeneric": "Something went wrong on our side. Please try again."
   }</script>
@@ -69,11 +69,12 @@ The whole "Upload a video" page body, shared by upload_video.html and arabic_upl
     <!-- Uploads come with the annual plan -->
     <section class="sf-card p-7 sm:p-9 text-center" id="vu-locked">
       <div class="sf-chip sf-chip-lg tint-violet mx-auto mb-4"><i data-lucide="lock"></i></div>
-      <h2 class="text-[20px] font-bold text-slate-900 vu-display">{% if ar %}رفع الفيديوهات متاح في الباقة السنوية{% else %}Video uploads come with the annual plan{% endif %}</h2>
+      <h2 class="text-[20px] font-bold text-slate-900 vu-display">{% if plan_state == 'monthly' %}{% if ar %}رقِّ إلى السنوي لترفع فيديوهاتك{% else %}Upgrade to annual to upload your videos{% endif %}{% else %}{% if ar %}رفع الفيديوهات متاح في الباقة السنوية{% else %}Video uploads come with the annual plan{% endif %}{% endif %}</h2>
       <p class="text-[14px] text-slate-700 font-medium mt-2 mx-auto max-w-md leading-relaxed">
-        {% if ar %}احصل على {{ plan_storage_label }} لفيديوهاتك. يمكنك دائمًا إضافة روابط يوتيوب أو درايف أو فيميو من محرر المعرض.{% else %}Get {{ plan_storage_label }} for your videos. You can still add YouTube, Drive or Vimeo links in the portfolio editor.{% endif %}
+        {% if plan_state == 'monthly' %}{% if ar %}أنت على الباقة الشهرية. مع الباقة السنوية تحصل على {{ plan_storage_label }} لفيديوهاتك، والأيام المتبقية من اشتراكك الحالي تُضاف إلى السنة الجديدة.{% else %}You are on the monthly plan. The annual plan gives you {{ plan_storage_label }} for your videos, and the days left on your current plan are added to the new year.{% endif %}
+        {% else %}{% if ar %}احصل على {{ plan_storage_label }} لفيديوهاتك. يمكنك دائمًا إضافة روابط يوتيوب أو درايف أو فيميو من محرر المعرض.{% else %}Get {{ plan_storage_label }} for your videos. You can still add YouTube, Drive or Vimeo links in the portfolio editor.{% endif %}{% endif %}
       </p>
-      <a href="{% if ar %}{% url 'arabic_payment' %}{% else %}{% url 'payment' %}{% endif %}" class="btn-primary btn-sm mt-5 inline-flex">{% if ar %}اشترك سنويًا{% else %}Get the annual plan{% endif %}</a>
+      <a href="{% if ar %}{% url 'arabic_payment' %}{% else %}{% url 'payment' %}{% endif %}" class="btn-primary btn-sm mt-5 inline-flex">{% if ar %}{% if plan_state == 'monthly' %}رقِّ إلى السنوي{% else %}اشترك سنويًا{% endif %} · {% price 'pro_annual' %} جنيه{% else %}{% if plan_state == 'monthly' %}Upgrade to annual{% else %}Get the annual plan{% endif %} · {% price 'pro_annual' %} EGP{% endif %}</a>
     </section>
     {% endif %}
     {% else %}
@@ -95,6 +96,23 @@ The whole "Upload a video" page body, shared by upload_video.html and arabic_upl
         </div>
       </div>
       <div class="sf-bar"><span style="width: {{ storage_used_pct }}%;"></span></div>
+      <div class="vu-more">
+        <div class="min-w-0">
+          <p class="vu-more__title">{% if ar %}محتاج مساحة أكبر؟ زوّد 10 جيجابايت{% else %}Need more room? Add 10 GB{% endif %}</p>
+          <p class="vu-more__text">{% if ar %}{% price 'storage_10gb' %} جنيه في السنة، تُضاف فوق مساحة باقتك. يمكنك شراؤها أكثر من مرة.{% else %}{% price 'storage_10gb' %} EGP a year, on top of your plan. You can buy it more than once.{% endif %}</p>
+        </div>
+        <a id="vu-buy-storage" href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}" class="btn-ghost btn-sm"><i data-lucide="plus" class="!h-4 !w-4"></i> {% if ar %}زوّد 10 جيجابايت{% else %}Add 10 GB{% endif %}</a>
+      </div>
+      {% if storage_packs %}
+      <ul class="vu-packs">
+        {% for pack in storage_packs %}
+        <li>
+          <span>{% if ar %}10 جيجابايت إضافية · {% if pack.ended %}انتهت في{% elif pack.upcoming %}تبدأ في{% else %}حتى{% endif %} <bdi dir="ltr">{% if pack.upcoming %}{{ pack.starts_at|date:"j/n/Y" }}{% else %}{{ pack.expires_at|date:"j/n/Y" }}{% endif %}</bdi>{% else %}Extra 10 GB · {% if pack.ended %}ended{% elif pack.upcoming %}starts{% else %}until{% endif %} {% if pack.upcoming %}{{ pack.starts_at|date:"j M Y" }}{% else %}{{ pack.expires_at|date:"j M Y" }}{% endif %}{% endif %}</span>
+          {% if pack.can_renew %}<a href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}?renew={{ pack.pk|stringformat:'d' }}">{% if ar %}جدّد سنة{% else %}Renew for a year{% endif %}</a>{% elif pack.renewed %}<b>{% if ar %}تم التجديد{% else %}Renewed{% endif %}</b>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
     </section>
 
     {% if not theme_plays_uploads %}
@@ -224,6 +242,7 @@ The whole "Upload a video" page body, shared by upload_video.html and arabic_upl
             </p>
           </div>
           {% if video.status == 'error' %}<span class="sf-pill pill-expired">{% if ar %}خطأ{% else %}Error{% endif %}</span>
+          {% elif video.id in storage_countdown.video_ids %}<span class="sf-pill pill-expired">{% if ar %}سيُحذف <bdi dir="ltr">{{ storage_countdown.delete_at|date:"j/n" }}</bdi>{% else %}Deleted {{ storage_countdown.delete_at|date:"j M" }}{% endif %}</span>
           {% elif not has_annual_plan %}<span class="sf-pill pill-warn">{% if ar %}متوقف{% else %}Paused{% endif %}</span>{% endif %}
           {% if video.storage == 'r2' %}
           {% if has_annual_plan and video.status == 'ready' %}

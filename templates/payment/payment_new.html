@@ -1,5 +1,5 @@
 {% extends "core/base.html" %}
-{% load static %}
+{% load static pricing %}
 
 {% block title %}Upgrade to Pro — Skillifly{% endblock %}
 
@@ -115,11 +115,18 @@
       <div class="mb-6">
         <p class="text-sm font-bold text-slate-500 uppercase tracking-widest mb-2">Monthly</p>
         <div class="flex items-end gap-1 mb-1">
-          <span class="text-4xl font-bold text-black" style="font-family: 'Syne', sans-serif;">99</span>
+          <span class="text-4xl font-bold text-black" style="font-family: 'Syne', sans-serif;">{% price 'monthly' %}</span>
           <span class="text-slate-500 mb-1.5 font-medium">EGP/month</span>
         </div>
         <p class="text-sm text-slate-400 font-medium">Billed monthly.</p>
       </div>
+      <ul class="space-y-2.5 text-sm font-medium mb-7" id="monthly-features">
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span>Live public portfolio on your own link</span></li>
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span>Every premium theme</span></li>
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span>Analytics, custom domain and SEO</span></li>
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span>Skillifly AI assistant</span></li>
+        <li class="flex items-start gap-2.5 text-slate-400"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg><span>Video links only, no uploads</span></li>
+      </ul>
       <button class="btn-ghost w-full justify-center" data-pf-action="plan_monthly" data-pf-plan="monthly" onclick="goToPayment('monthly')">Get monthly plan</button>
     </div>
 
@@ -135,12 +142,17 @@
       <div class="mb-6">
         <p class="text-sm font-bold text-purple-600 uppercase tracking-widest mb-2">Annual</p>
         <div class="flex items-end gap-1 mb-1">
-          <span class="text-4xl font-bold" style="font-family: 'Syne', sans-serif;">449</span>
+          <span class="text-4xl font-bold" style="font-family: 'Syne', sans-serif;">{% price 'pro_annual' %}</span>
           <span class="text-gray-400 mb-1.5">EGP/year</span>
         </div>
-        <p class="text-sm text-emerald-400 font-medium">Save 739 EGP vs monthly</p>
+        <p class="text-sm text-emerald-600 font-bold">Save {% annual_saving %} EGP vs monthly</p>
       </div>
 
+      <ul class="space-y-2.5 text-sm font-medium mb-7" id="annual-features">
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span><b>Everything in Monthly</b>, plus:</span></li>
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span><b>10 GB of video storage</b>: upload your work and play it on your portfolio <span class="inline-block align-middle ms-1 px-2 py-0.5 rounded-full text-[11px] font-bold text-white" style="background:#7C3AED;">New</span></span></li>
+        <li class="flex items-start gap-2.5 text-slate-700"><svg class="w-4 h-4 mt-0.5 flex-shrink-0 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span>Add 10 GB more any time for {% price 'storage_10gb' %} EGP a year</span></li>
+      </ul>
       <button class="btn-primary w-full justify-center py-3.5" data-pf-action="plan_annual" data-pf-plan="pro_annual" onclick="goToPayment('pro_annual')">
         Get annual plan
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -375,7 +375,7 @@ def build_report(period_param=DEFAULT_PERIOD, start=None, end=None, include_team
     prices = rr.plan_prices()
 
     money = rr.build_report(period_param, start=start, end=end, include_team=include_team, now=now)
-    recs = rr._load(exclude, prices)
+    recs = rr._load(exclude)
     people = ar.load_people('editors', exclude, period, now, prices)
 
     cohort = ar.cohort_stats(people, period.start, period.end, now)

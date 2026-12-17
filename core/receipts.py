@@ -7,12 +7,13 @@ rejecting turns its plan off again. A receipt stays in the queue until someone r
 import re
 import uuid
 from datetime import timedelta
+from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from core.models import ManualPayment, Profile, UserPayment
+from core.models import ManualPayment, Profile, StoragePack, UserPayment
 
 # Receipts uploaded before ManualPayment.user_payment existed are matched to the plan created with them.
 MATCH_WINDOW = timedelta(minutes=3)
@@ -32,8 +33,21 @@ LEGACY_PLANS = {'pro_monthly': ('250.00', 'Monthly', 30), 'annual': ('449.00', '
 
 
 def _plan(plan_type):
-    from payments.views import PLAN_CATALOGUE
-    return PLAN_CATALOGUE.get(plan_type) or LEGACY_PLANS.get(plan_type)
+    from payments import pricing
+    return pricing.item(plan_type) or LEGACY_PLANS.get(plan_type)
+
+
+def _list_price(receipt):
+    """What the plan cost on the day the receipt was sent."""
+    from payments import pricing
+    if pricing.item(receipt.plan_type):
+        return pricing.price_at(receipt.plan_type, receipt.created_at)
+    return Decimal(_plan(receipt.plan_type)[0])
+
+
+def is_storage(receipt):
+    from payments import pricing
+    return receipt.plan_type in pricing.STORAGE_CATALOGUE
 
 
 def unreviewed():
@@ -42,7 +56,7 @@ def unreviewed():
 
 def tab_queryset(tab):
     qs = ManualPayment.objects.select_related(
-        'user', 'user__personal_info', 'user_payment__subscription', 'reviewed_by')
+        'user', 'user__personal_info', 'user_payment__subscription', 'storage_pack', 'reviewed_by')
     if tab == 'todo':
         return qs.filter(reviewed_at__isnull=True).order_by('created_at')  # oldest first: first in, first checked
     if tab == 'approved':
@@ -84,7 +98,7 @@ def sender_key(value):
 
 def link_payments(receipts):
     """Set ``.payment`` on each receipt: its own plan, else the closest unclaimed one for the same user and amount."""
-    missing = [r for r in receipts if not r.user_payment_id]
+    missing = [r for r in receipts if not r.user_payment_id and not is_storage(r)]
     for r in receipts:
         r.payment = r.user_payment
     if not missing:
@@ -123,16 +137,21 @@ def annotate(receipts):
         r.name = (info.full_name if info and info.full_name else '') or r.user.get_full_name() or r.user.username
         plan = _plan(r.plan_type)
         r.plan_label = plan[1] if plan else r.plan_type.replace('_', ' ').title()
-        r.list_price = plan[0] if plan else None
+        r.list_price = _list_price(r) if plan else None
         r.discount_pct = None
-        if plan and float(plan[0]) > 0 and r.amount_expected < float(plan[0]):
-            r.discount_pct = round(100 - float(r.amount_expected) / float(plan[0]) * 100)
+        if r.list_price and r.amount_expected < r.list_price:
+            r.discount_pct = round(100 - float(r.amount_expected) / float(r.list_price) * 100)
         r.others = sorted(u for uid, u in senders.get(sender_key(r.sender_identifier), {}).items() if uid != r.user_id)
         r.user_receipts = per_user.get(r.user_id, 1)
         r.ai_failed = r.status == 'needs_review' and (r.rejection_reason or '').startswith('AI Error')
         r.image_ok = bool(r.receipt_image) and r.receipt_image.storage.exists(r.receipt_image.name)
         p = r.payment
-        r.plan_end = p.expiration_date if p and p.status == 'paid' else None
+        r.is_storage = is_storage(r)
+        if r.is_storage:
+            pack = r.storage_pack
+            r.plan_end = pack.expires_at if pack and pack.status == 'paid' else None
+        else:
+            r.plan_end = p.expiration_date if p and p.status == 'paid' else None
         r.plan_live = bool(r.plan_end and r.plan_end > now)
 
         flags = []
@@ -142,9 +161,9 @@ def annotate(receipts):
         if not r.image_ok:
             flags.append(('bad', 'Screenshot file is missing'))
         if r.discount_pct and not r.discount_code_used:
-            # Prices changed over time, so on its own this is a hint, not a red flag.
-            flags.append(('info', f'{r.discount_pct}% under today\'s {plan[0][:-3]} EGP, no coupon'))
-        if p is None and r.status != 'rejected':
+            # A hint, not a red flag: the price may have changed while they were paying.
+            flags.append(('info', f'{r.discount_pct}% under the {r.list_price:.0f} EGP price, no coupon'))
+        if (r.storage_pack if r.is_storage else p) is None and r.status != 'rejected':
             flags.append(('warn', 'No plan found for this receipt'))
         if r.ai_failed:
             flags.append(('info', 'The AI check never ran (API key error)'))
@@ -181,7 +200,35 @@ def _activate(receipt):
 # approve / reject look the plan up before the transaction and open it with a write: on SQLite a transaction
 # that reads first cannot take the write lock while another request writes (UpdateLastSeenMiddleware) and fails.
 
+def _approve_storage(receipt, by):
+    pack = receipt.storage_pack
+    with transaction.atomic():
+        _decide(receipt, by, 'verified', None)
+        if pack is None:
+            pack = StoragePack(user=receipt.user, size_bytes=_storage_bytes(), amount=receipt.amount_expected)
+        if pack.status != 'paid':
+            pack.activate()   # keeps its first start date, so a mistaken rejection costs the user nothing
+        if receipt.storage_pack_id != pack.pk:
+            receipt.storage_pack = pack
+            receipt.save(update_fields=['storage_pack'])
+
+
+def _storage_bytes():
+    from payments import pricing
+    return pricing.STORAGE_PACK_BYTES
+
+
+def _reject_storage(receipt, by, reason):
+    """The space goes; the plan and the portfolio stay as they are."""
+    with transaction.atomic():
+        _decide(receipt, by, 'rejected', reason or None)
+        if receipt.storage_pack and receipt.storage_pack.status == 'paid':
+            receipt.storage_pack.switch_off()
+
+
 def approve(receipt, by):
+    if is_storage(receipt):
+        return _approve_storage(receipt, by)
     payment = link_payments([receipt])[0].payment
     with transaction.atomic():
         _decide(receipt, by, 'verified', None)
@@ -198,6 +245,8 @@ def approve(receipt, by):
 
 def reject(receipt, by, reason):
     """Turn the receipt's plan off; the portfolio goes private unless another paid plan still runs."""
+    if is_storage(receipt):
+        return _reject_storage(receipt, by, reason)
     payment = link_payments([receipt])[0].payment
     with transaction.atomic():
         _decide(receipt, by, 'rejected', reason or None)

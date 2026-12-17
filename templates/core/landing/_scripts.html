@@ -423,6 +423,10 @@ function selectLandingPlan(planKey) {
   set('pro-note', plan.note);
   set('pro-badge', plan.badge);
 
+  // Video storage comes with the annual plan only.
+  var storage = document.getElementById('pro-storage');
+  if (storage) storage.classList.toggle('off', !isAnnual);
+
   var pill = document.getElementById('pro-savings-pill');
   if (pill) pill.classList.toggle('hidden', !isAnnual);
 

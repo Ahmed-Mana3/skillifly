@@ -41,17 +41,18 @@ class CustomUser(AbstractUser):
 
     @property
     def storage_quota_bytes(self):
-        """Total video storage allowance: the annual plan's space + purchased add-ons.
-
-        This is the single seam for the storage add-on. A checkout flow only
-        has to add to ``Profile.storage_addon_bytes``; every quota check in
-        the app reads this property, so nothing else needs to change.
-        """
+        """Total video storage allowance: the annual plan's space, the storage packs running now,
+        and anything an admin granted by hand (``Profile.storage_addon_bytes``)."""
         from django.conf import settings
+        from django.db.models import Sum
+        from django.utils import timezone
         if not self.has_active_annual_plan:
             return 0
-        addon = getattr(getattr(self, 'profile', None), 'storage_addon_bytes', 0) or 0
-        return settings.VIDEO_STORAGE_ANNUAL_BYTES + addon
+        now = timezone.now()
+        packs = self.storage_packs.filter(
+            status='paid', starts_at__lte=now, expires_at__gt=now).aggregate(s=Sum('size_bytes'))['s'] or 0
+        granted = getattr(getattr(self, 'profile', None), 'storage_addon_bytes', 0) or 0
+        return settings.VIDEO_STORAGE_ANNUAL_BYTES + packs + granted
 
     @property
     def storage_used_bytes(self):
@@ -215,7 +216,8 @@ class Profile(models.Model):
     theme_settings = models.JSONField(blank=True, default=dict, help_text="Per-theme appearance overrides, e.g. {'background': '#0A0E27'}. Only honoured by themes listed in core.theme_colors.BACKGROUND_ENABLED_THEMES.")
 
     # Video storage add-on. The base allowance comes from the user's plan tier
-    # (see CustomUser.storage_quota_bytes); this is the extra purchased on top.
+    # (see CustomUser.storage_quota_bytes) and bought space is a StoragePack; this is
+    # extra space granted by hand in the admin.
     storage_addon_bytes = models.BigIntegerField(
         default=0,
         help_text="Extra video storage in bytes granted by purchased storage add-ons.",
@@ -551,6 +553,59 @@ class UserPayment(models.Model):
             return latest_end - start
         return None
         
+class StoragePack(models.Model):
+    """10 GB of extra video storage an annual subscriber bought for a year.
+
+    Kept apart from UserPayment on purpose: the app reads a user's latest UserPayment as their
+    plan, so a storage purchase stored there would switch their portfolio off.
+    When a pack ends, videos over the remaining space are deleted after VIDEO_RETENTION_DAYS
+    (core/video_access.py) unless the user renews.
+    """
+    STATUS_CHOICES = [('pending', 'Pending'), ('paid', 'Paid'), ('rejected', 'Rejected')]
+    DAYS = 365
+
+    user = models.ForeignKey(CustomUser, null=True, on_delete=models.SET_NULL, related_name='storage_packs')
+    size_bytes = models.BigIntegerField()
+    amount = models.DecimalField(max_digits=8, decimal_places=2)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    renews = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='renewals')
+    fawaterk_intent_key = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.user} - {self.size_bytes // 1024 ** 3} GB - {self.status}"
+
+    @property
+    def is_active(self):
+        from django.utils import timezone
+        return bool(self.status == 'paid' and self.starts_at <= timezone.now() < self.expires_at)
+
+    def activate(self):
+        """Start the year. Renewing early starts when the old pack ends, so no day is lost."""
+        from datetime import timedelta
+        from django.utils import timezone
+        if self.starts_at is None:
+            now = timezone.now()
+            old_end = self.renews.expires_at if self.renews and self.renews.status == 'paid' else None
+            self.starts_at = max(now, old_end) if old_end else now
+        self.expires_at = self.starts_at + timedelta(days=self.DAYS)
+        self.status = 'paid'
+        self.save()
+
+    def switch_off(self):
+        """The receipt was rejected: the space stops now, with the usual grace period for the videos."""
+        from django.utils import timezone
+        now = timezone.now()
+        self.status = 'rejected'
+        self.expires_at = min(self.expires_at or now, now)
+        self.save(update_fields=['status', 'expires_at'])
+
+
 class DiscountCode(models.Model):
     code = models.CharField(max_length=50, unique=True)
     discount_percentage = models.PositiveIntegerField(default=0, help_text="Percentage discount (0-100)")
@@ -582,7 +637,7 @@ class ManualPayment(models.Model):
     ]
 
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='manual_payments')
-    plan_type = models.CharField(max_length=20)                   # 'monthly' | 'pro_annual' (legacy: 'pro_monthly')
+    plan_type = models.CharField(max_length=20)                   # 'monthly' | 'pro_annual' | 'storage_10gb' (legacy: 'pro_monthly')
     amount_expected = models.DecimalField(max_digits=8, decimal_places=2)
     payment_method = models.CharField(max_length=20, choices=PAYMENT_METHOD_CHOICES, default='vodafone')
     sender_identifier = models.CharField(max_length=500)          # phone number or instapay handle
@@ -593,6 +648,8 @@ class ManualPayment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     # The plan this receipt switched on. Older receipts have none; core/receipts.py matches them by user, amount and time.
     user_payment = models.ForeignKey('UserPayment', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    # Set instead of user_payment when the receipt paid for extra storage.
+    storage_pack = models.ForeignKey('StoragePack', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     # Set when someone on the team looked at the receipt on /manage/receipts/. Empty = still in the review queue.
     reviewed_at = models.DateTimeField(null=True, blank=True)
     reviewed_by = models.ForeignKey(CustomUser, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')

@@ -95,7 +95,7 @@ class ReceiptLogicTests(TestCase):
         texts = [t for _, t in m.flags]
         self.assertIn('Same sender as @omar', texts)
         self.assertIn('No plan found for this receipt', texts)
-        self.assertIn('49% under today\'s 99 EGP, no coupon', texts)
+        self.assertIn('49% under the 99 EGP price, no coupon', texts)
         self.assertTrue(m.flagged)
 
     def test_sender_key(self):

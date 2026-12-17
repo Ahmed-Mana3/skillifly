@@ -65,8 +65,9 @@ reels/long templates duplicate shared JS that must stay in sync across themes (t
 templates plus `Theme`/`Category` DB rows. `/preview/<theme>` renders the auto-seeded mock user
 `alex_mercer` via `get_or_create_mock_user()`.
 
-**Payments and visibility:** plans live in `payments/views.py` `PLAN_CATALOGUE` (monthly 99 EGP/30d,
-`pro_annual` 449 EGP/365d; legacy `pro_monthly` rows may still exist). `UserPayment.is_active` means
+**Payments and visibility:** prices live in `payments/pricing.py` (monthly 99 EGP/30d, `pro_annual` 799 EGP/365d,
+`storage_10gb` 250 EGP/365d; past prices in `PAST_PRICES`; templates use `{% load pricing %}`). Legacy `pro_monthly` rows may
+still exist. Extra storage is a `StoragePack`, never a `UserPayment`, because the latest `UserPayment` decides visibility. `UserPayment.is_active` means
 paid and still within the plan's day window. `preview_view` automatically flips a profile to private when
 the latest payment has lapsed (the mock user is exempt). `SKILLIFLY_COUPON_CODE` bypasses payment.
 
@@ -78,6 +79,7 @@ H.264 MP4 in the uploader's browser (WebCodecs, so it needs HTTPS; on `http://lv
 Every Video Editor theme plays uploads; a new one must include `templates/portfolios/common/r2_player.html` on its
 `_reels` and `_detail` pages (a test checks). An upload hangs off `Video.project` and never overwrites `Project.url`. Vercel Cron calls
 `/tasks/video-cleanup/` daily (needs `CRON_SECRET`); by hand: `manage.py clean_uploaded_videos --dry-run`.
+When a `StoragePack` ends, the newest videos over the limit are deleted after 60 days (`purge_overflow`).
 `core/cloudflare_stream.py` only serves old `storage='stream'` rows. Tests: `core.test_r2_video`.
 
 ## Deployment

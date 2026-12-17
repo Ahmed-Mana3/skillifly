@@ -368,6 +368,7 @@
   </header>
 
   {% include "dashboard/_video_countdown.html" with ar=True %}
+  {% include "dashboard/_annual_upsell.html" with ar=True %}
 
   <!-- شريط الحالة -->
   <section id="visibility" aria-label="حالة المعرض"
@@ -550,9 +551,10 @@
           <a href="{% url 'arabic_upload_video' %}" class="sf-row group">
             <div class="sf-chip tint-blue"><i data-lucide="upload-cloud"></i></div>
             <div class="min-w-0 flex-1">
-              <h3 class="text-[14px] font-bold text-black">رفع فيديو</h3>
-              <p class="text-[12.5px] text-slate-700 font-medium mt-0.5">أضف فيديو جديدًا إلى حسابك مباشرةً.</p>
+              <h3 class="text-[14px] font-bold text-black flex items-center gap-2">رفع فيديو <span class="inline-flex shrink-0 items-center rounded-full bg-violet-600 px-2 py-0.5 text-[11px] font-extrabold text-white shadow-sm shadow-violet-500/30">جديد</span></h3>
+              <p class="text-[12.5px] text-slate-700 font-medium mt-0.5" id="upload-row-note">{% if upload_plan_state == 'annual' %}مساحة <bdi>{{ storage_quota_label }}</bdi> لفيديوهاتك، استخدمت منها <bdi>{{ storage_used_label }}</bdi>.{% elif upload_plan_state == 'monthly' %}10 جيجابايت لفيديوهاتك مع الباقة السنوية.{% else %}الباقة السنوية تشمل 10 جيجابايت لفيديوهاتك.{% endif %}</p>
             </div>
+            {% if upload_plan_state == 'monthly' %}<span class="sf-pill pill-warn sf-tool-status">ترقية</span>{% endif %}
             <span class="go"><i data-lucide="chevron-right" class="!h-[18px] !w-[18px]"></i></span>
           </a>
 

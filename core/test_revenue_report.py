@@ -77,7 +77,7 @@ class RevenueDefinitionTests(TestCase):
         pay(lapsed, 99, days_ago=60)                    # ended 30 days ago, nothing since
         pay(waiting, 99, days_ago=35)                   # ended 5 days ago: still undecided
         # The renewal itself is still running, so each customer has exactly one ended plan.
-        outcomes = rr.renewal_outcomes(rr._load(set(), rr.plan_prices()), NOW())
+        outcomes = rr.renewal_outcomes(rr._load(set()), NOW())
         states = {o['rec']['cust']: o['state'] for o in outcomes}
         self.assertEqual(states[renewed.id], 'renewed')
         self.assertEqual(states[lapsed.id], 'lapsed')

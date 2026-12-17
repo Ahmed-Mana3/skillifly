@@ -150,7 +150,7 @@ class ActivityReportTests(TestCase):
         self.assertEqual(names['quiet'], ['quiet_u'])
         self.assertEqual(names['winback'], ['lapsed_pay'])
         self.assertEqual(names['upgrade'], ['ready_u'])
-        self.assertEqual(lists['quiet']['value'], '449')
+        self.assertEqual(lists['quiet']['value'], '799')
 
     def test_portfolio_visits_skip_bots(self):
         user = make_editor('seen_pf')

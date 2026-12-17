@@ -16,8 +16,11 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 
-from core.models import UserPayment, Subscription, Profile, CustomUser, DiscountCode, SiteSettings, ManualPayment
+from core.models import (
+    UserPayment, Subscription, Profile, CustomUser, DiscountCode, SiteSettings, ManualPayment, StoragePack,
+)
 from core.views import process_affiliate_earning, _require_verified_email
+from payments.pricing import PLAN_CATALOGUE, STORAGE_CATALOGUE, STORAGE_PACK_BYTES, STORAGE_PLAN
 
 logger = logging.getLogger('payments')
 
@@ -145,7 +148,7 @@ def payment_funnel_track(request):
     if page not in PAYMENT_PAGE_LABELS:
         # Unknown page = junk or a client bug; never let it into the report.
         return JsonResponse({'status': 'error', 'message': 'Unknown page'}, status=400)
-    if plan_type and plan_type not in PLAN_CATALOGUE:
+    if plan_type and plan_type not in PLAN_CATALOGUE and plan_type not in STORAGE_CATALOGUE:
         plan_type = ''
 
     _track_payment_event(request, 'click', page, action, plan_type)
@@ -162,30 +165,7 @@ def pricing_view(request):
     _track_payment_event(request, 'page_view', 'payment')
     from core import activation
     activation.track_reveal_action(request)
-    context = {
-        'free_features': [
-            '1 portfolio theme',
-            'Public portfolio URL',
-            'Personal info & skills',
-            'Projects showcase',
-            'Social links',
-        ],
-        'pro_features': [
-            'All premium themes',
-            'Custom domain support',
-            'Portfolio analytics',
-            'Remove Skillifly branding',
-            'Priority support',
-            'Unlimited projects',
-        ],
-        'annual_features': [
-            'Everything in Pro',
-            '2 months free',
-            'Early access to new themes',
-            'Dedicated support channel',
-        ],
-    }
-    return render(request, 'payment/payment_new.html', context)
+    return render(request, 'payment/payment_new.html')
 
 def arabic_pricing_view(request):
     """Render the payment page (Arabic RTL version)"""
@@ -196,12 +176,6 @@ def arabic_pricing_view(request):
         'is_arabic_page': True,
     }
     return render(request, 'payment/arabic_payment_new.html', context)
-
-# Plan definitions  {plan_type: (amount_egp, subscription_name, subscription_days)}
-PLAN_CATALOGUE = {
-    'monthly':   ('99.00',  'Monthly',  30),
-    'pro_annual': ('449.00', 'Annual',  365),
-}
 
 
 def _get_or_create_subscription(name, days):
@@ -231,6 +205,47 @@ def _is_school_student(user, school):
     return SchoolStudent.objects.filter(user=user, school=school).exists()
 
 
+# Extra storage (payments.pricing.STORAGE_PLAN)
+# ---------------------------------------------
+# Bought through the same two checkouts as a plan, but it makes a StoragePack, takes no coupons,
+# and never touches the subscription or the portfolio's visibility.
+
+def _storage_gate(request, arabic):
+    """Redirect for anyone who cannot buy storage, else None. Storage is an extra of the annual plan."""
+    if request.user.has_active_annual_plan:
+        return None
+    messages.error(request, 'المساحة الإضافية متاحة لمشتركي الباقة السنوية فقط.' if arabic
+                   else 'Extra storage is for annual subscribers only.')
+    return redirect('arabic_upload_video' if arabic else 'upload_video')
+
+
+def _new_storage_pack(request, **fields):
+    """A pending pack; ``?renew=<pack id>`` continues an existing one."""
+    from core.video_access import renewable_pack
+    return StoragePack.objects.create(
+        user=request.user, size_bytes=STORAGE_PACK_BYTES, amount=STORAGE_CATALOGUE[STORAGE_PLAN][0],
+        renews=renewable_pack(request.user, request.GET.get('renew')), **fields)
+
+
+def _storage_ready(request, arabic):
+    messages.success(request, 'تمت إضافة 10 جيجابايت إلى مساحتك.' if arabic
+                     else '10 GB have been added to your storage.')
+    return redirect('arabic_upload_video' if arabic else 'upload_video')
+
+
+def _activate_storage_by_intent(intent_key):
+    """Switch on the pack of a paid card checkout. True when the key belongs to a pack.
+    The success page and the webhook may both call this; only the first one counts."""
+    from django.db import transaction
+    with transaction.atomic():
+        pack = StoragePack.objects.select_for_update().filter(fawaterk_intent_key=intent_key).first()
+        if pack is None:
+            return False
+        if pack.status == 'pending':
+            pack.activate()
+    return True
+
+
 # Manual Payment — InstaPay / Vodafone Cash Auto-Verification
 # -----------------------------------------------------------
 
@@ -242,7 +257,8 @@ def manual_payment_view(request, plan_type):
     GET  — show payment instructions + upload form.
     POST — verify receipt with Gemini AI and activate subscription if valid.
     """
-    if plan_type not in PLAN_CATALOGUE:
+    is_storage = plan_type in STORAGE_CATALOGUE
+    if plan_type not in PLAN_CATALOGUE and not is_storage:
         messages.error(request, 'Invalid plan selected.')
         return redirect('payment')
 
@@ -250,14 +266,20 @@ def manual_payment_view(request, plan_type):
     gate = _require_verified_email(request, request.get_full_path())
     if gate:
         return gate
+    if is_storage:
+        gate = _storage_gate(request, arabic=False)
+        if gate:
+            return gate
 
     _track_payment_event(request, 'page_view', 'manual_payment', plan_type=plan_type)
 
-    amount_str, sub_name, sub_days = PLAN_CATALOGUE[plan_type]
+    amount_str, sub_name, sub_days = (STORAGE_CATALOGUE if is_storage else PLAN_CATALOGUE)[plan_type]
     recipient_number = getattr(settings, 'MANUAL_PAYMENT_RECIPIENT', '+201020966071')
 
     # --- Coupon check (GET param so user can come from pricing page) ---
     coupon_code = request.POST.get('coupon', request.GET.get('coupon', '')).strip().upper()
+    if is_storage:
+        coupon_code = ''  # plans only
     discount_applied = ''
 
     from core.models import SiteSettings
@@ -365,7 +387,9 @@ def manual_payment_view(request, plan_type):
 
     context = {
         'plan_type': plan_type,
-        'plan_name': sub_name,
+        'plan_name': f'{sub_name}, for one year' if is_storage else sub_name,
+        'is_storage': is_storage,
+        'renew': request.GET.get('renew', '') if is_storage else '',
         'amount': amount_str,
         'recipient_number': recipient_number,
         'coupon_code': coupon_code,
@@ -423,6 +447,13 @@ def manual_payment_view(request, plan_type):
         discount_code_used=coupon_code or None,
     )
 
+    if is_storage:
+        pack = _new_storage_pack(request)
+        pack.activate()
+        manual_pay.storage_pack = pack
+        manual_pay.save(update_fields=['storage_pack'])
+        return _storage_ready(request, arabic=False)
+
     # Activate subscription immediately
     sub = _get_or_create_subscription(sub_name, sub_days)
     manual_pay.user_payment = UserPayment.objects.create(
@@ -463,21 +494,28 @@ def arabic_manual_payment_view(request, plan_type):
     GET  — show payment instructions + upload form.
     POST — verify receipt with Gemini AI and activate subscription if valid.
     """
-    if plan_type not in PLAN_CATALOGUE:
+    is_storage = plan_type in STORAGE_CATALOGUE
+    if plan_type not in PLAN_CATALOGUE and not is_storage:
         messages.error(request, 'الخطة المحددة غير صالحة.')
         return redirect('arabic_payment')
 
     gate = _require_verified_email(request, request.get_full_path(), arabic=True)
     if gate:
         return gate
+    if is_storage:
+        gate = _storage_gate(request, arabic=True)
+        if gate:
+            return gate
 
     _track_payment_event(request, 'page_view', 'manual_payment', plan_type=plan_type)
 
-    amount_str, sub_name, sub_days = PLAN_CATALOGUE[plan_type]
+    amount_str, sub_name, sub_days = (STORAGE_CATALOGUE if is_storage else PLAN_CATALOGUE)[plan_type]
     recipient_number = getattr(settings, 'MANUAL_PAYMENT_RECIPIENT', '+201020966071')
 
     # --- Coupon check (GET param so user can come from pricing page) ---
     coupon_code = request.POST.get('coupon', request.GET.get('coupon', '')).strip().upper()
+    if is_storage:
+        coupon_code = ''  # plans only
     discount_applied = ''
 
     from core.models import SiteSettings
@@ -585,7 +623,9 @@ def arabic_manual_payment_view(request, plan_type):
 
     context = {
         'plan_type': plan_type,
-        'plan_name': sub_name,
+        'plan_name': '10 جيجابايت إضافية لمدة سنة' if is_storage else sub_name,
+        'is_storage': is_storage,
+        'renew': request.GET.get('renew', '') if is_storage else '',
         'amount': amount_str,
         'recipient_number': recipient_number,
         'coupon_code': coupon_code,
@@ -643,6 +683,13 @@ def arabic_manual_payment_view(request, plan_type):
         status='verified',
         discount_code_used=coupon_code or None,
     )
+
+    if is_storage:
+        pack = _new_storage_pack(request)
+        pack.activate()
+        manual_pay.storage_pack = pack
+        manual_pay.save(update_fields=['storage_pack'])
+        return _storage_ready(request, arabic=True)
 
     # Activate subscription immediately
     sub = _get_or_create_subscription(sub_name, sub_days)
@@ -758,17 +805,22 @@ from payments import fawaterk as fw_service
 
 @login_required
 def fawaterk_checkout(request, plan_type):
-    if plan_type not in PLAN_CATALOGUE:
+    is_storage = plan_type in STORAGE_CATALOGUE
+    if plan_type not in PLAN_CATALOGUE and not is_storage:
         messages.error(request, 'Invalid plan selected.')
         return redirect('payment')
 
     gate = _require_verified_email(request, request.get_full_path())
     if gate:
         return gate
+    if is_storage:
+        gate = _storage_gate(request, arabic=False)
+        if gate:
+            return gate
 
     _track_payment_event(request, 'page_view', 'fawaterk_checkout', plan_type=plan_type)
 
-    amount_str, sub_name, sub_days = PLAN_CATALOGUE[plan_type]
+    amount_str, sub_name, sub_days = (STORAGE_CATALOGUE if is_storage else PLAN_CATALOGUE)[plan_type]
     user = request.user
 
     first_name = user.first_name or user.username
@@ -786,7 +838,7 @@ def fawaterk_checkout(request, plan_type):
                 'phone':      phone,
             },
             cart_items=[{
-                'name':     f'Skillifly {sub_name} Plan',
+                'name':     f'Skillifly {sub_name}' if is_storage else f'Skillifly {sub_name} Plan',
                 'price':    amount_str,
                 'quantity': 1,
             }],
@@ -816,14 +868,17 @@ def fawaterk_checkout(request, plan_type):
 
     request.session['fawaterk_intent_key'] = intent_key
 
-    sub = _get_or_create_subscription(sub_name, sub_days)
-    UserPayment.objects.create(
-        user=user,
-        subscription=sub,
-        amount=amount_str,
-        status='pending',
-        fawaterk_intent_key=intent_key,
-    )
+    if is_storage:
+        _new_storage_pack(request, fawaterk_intent_key=intent_key)
+    else:
+        sub = _get_or_create_subscription(sub_name, sub_days)
+        UserPayment.objects.create(
+            user=user,
+            subscription=sub,
+            amount=amount_str,
+            status='pending',
+            fawaterk_intent_key=intent_key,
+        )
 
     env_type = getattr(settings, 'FAWATERK_ENV', 'live')
     return render(request, 'payment/fawaterk_iframe.html', {
@@ -839,6 +894,8 @@ def fawaterk_success(request):
         try:
             tx_data = fw_service.get_transaction_data(intent_key)
             if tx_data.get('data', {}).get('payment_status') == 'paid':
+                if _activate_storage_by_intent(intent_key):
+                    return _storage_ready(request, arabic=False)
                 _activate_subscription_by_intent(intent_key, request.user)
         except Exception as e:
             logger.warning('Verify fail on success redirect: %s', e)
@@ -851,17 +908,22 @@ def fawaterk_pending(request):
 
 @login_required(login_url='arabic_signin')
 def arabic_fawaterk_checkout(request, plan_type):
-    if plan_type not in PLAN_CATALOGUE:
+    is_storage = plan_type in STORAGE_CATALOGUE
+    if plan_type not in PLAN_CATALOGUE and not is_storage:
         messages.error(request, 'الخطة المحددة غير صالحة.')
         return redirect('arabic_payment')
 
     gate = _require_verified_email(request, request.get_full_path(), arabic=True)
     if gate:
         return gate
+    if is_storage:
+        gate = _storage_gate(request, arabic=True)
+        if gate:
+            return gate
 
     _track_payment_event(request, 'page_view', 'fawaterk_checkout', plan_type=plan_type)
 
-    amount_str, sub_name, sub_days = PLAN_CATALOGUE[plan_type]
+    amount_str, sub_name, sub_days = (STORAGE_CATALOGUE if is_storage else PLAN_CATALOGUE)[plan_type]
     user = request.user
 
     first_name = user.first_name or user.username
@@ -879,7 +941,7 @@ def arabic_fawaterk_checkout(request, plan_type):
                 'phone':      phone,
             },
             cart_items=[{
-                'name':     f'Skillifly {sub_name} Plan',
+                'name':     f'Skillifly {sub_name}' if is_storage else f'Skillifly {sub_name} Plan',
                 'price':    amount_str,
                 'quantity': 1,
             }],
@@ -909,14 +971,17 @@ def arabic_fawaterk_checkout(request, plan_type):
 
     request.session['fawaterk_intent_key'] = intent_key
 
-    sub = _get_or_create_subscription(sub_name, sub_days)
-    UserPayment.objects.create(
-        user=user,
-        subscription=sub,
-        amount=amount_str,
-        status='pending',
-        fawaterk_intent_key=intent_key,
-    )
+    if is_storage:
+        _new_storage_pack(request, fawaterk_intent_key=intent_key)
+    else:
+        sub = _get_or_create_subscription(sub_name, sub_days)
+        UserPayment.objects.create(
+            user=user,
+            subscription=sub,
+            amount=amount_str,
+            status='pending',
+            fawaterk_intent_key=intent_key,
+        )
 
     env_type = getattr(settings, 'FAWATERK_ENV', 'live')
     return render(request, 'payment/arabic_fawaterk_iframe.html', {
@@ -933,6 +998,8 @@ def arabic_fawaterk_success(request):
         try:
             tx_data = fw_service.get_transaction_data(intent_key)
             if tx_data.get('data', {}).get('payment_status') == 'paid':
+                if _activate_storage_by_intent(intent_key):
+                    return _storage_ready(request, arabic=True)
                 _activate_subscription_by_intent(intent_key, request.user)
         except Exception as e:
             logger.warning('Verify fail on success redirect: %s', e)
@@ -970,6 +1037,8 @@ def fawaterk_webhook(request):
     return HttpResponse(status=200)
 
 def _activate_subscription_by_intent(intent_key: str, user, plan_type: str = None):
+    if _activate_storage_by_intent(intent_key):
+        return
     try:
         payment = UserPayment.objects.get(fawaterk_intent_key=intent_key)
         if payment.status == 'paid': return

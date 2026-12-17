@@ -1,5 +1,5 @@
 {% extends "core/base.html" %}
-{% load static %}
+{% load static pricing %}
 
 {% block title %}Skillifly — منصة معارض الأعمال لمحرري الفيديو{% endblock %}
 {% block meta_description %}حوّل مونتاجك إلى شغل مدفوع. Skillifly يمنح محرري الفيديو معرض أعمال سينمائيًا للريلز والفيديوهات الطويلة، مع تقييمات العملاء والتحليلات والذكاء الاصطناعي ورابطك الخاص. ابدأ مجانًا.{% endblock %}
@@ -34,8 +34,8 @@
       "inLanguage": "ar",
       "mainEntity": [
         { "@type": "Question", "name": "هل Skillifly مجاني فعلًا؟", "acceptedAnswer": { "@type": "Answer", "text": "نعم. يمكنك بناء معرضك بالكامل وتخصيصه ومعاينته مجانًا وبدون بطاقة. تدفع فقط عندما تريد نشره على رابط عام." } },
-        { "@type": "Question", "name": "هل أرفع الفيديوهات أم أستخدم الروابط فقط؟", "acceptedAnswer": { "@type": "Answer", "text": "كلاهما. الصق رابط YouTube أو Vimeo، أو ارفع ملفات الفيديو مباشرة إلى Skillifly." } },
-        { "@type": "Question", "name": "ماذا يحدث عند انتهاء اشتراكي؟", "acceptedAnswer": { "@type": "Answer", "text": "لا يُحذف شيء. يتحول معرضك إلى خاص حتى تجدد، ثم يعود على نفس الرابط." } },
+        { "@type": "Question", "name": "هل أرفع الفيديوهات أم أستخدم الروابط فقط؟", "acceptedAnswer": { "@type": "Answer", "text": "كلاهما. الصق رابط YouTube أو Vimeo في أي باقة، أو ارفع ملفات الفيديو مباشرة إلى Skillifly مع الباقة السنوية التي تشمل 10 جيجابايت." } },
+        { "@type": "Question", "name": "ماذا يحدث عند انتهاء اشتراكي؟", "acceptedAnswer": { "@type": "Answer", "text": "يتحول معرضك إلى خاص حتى تجدد، ثم يعود على نفس الرابط. الفيديوهات التي رفعتها إلى Skillifly تبقى محفوظة 60 يومًا بعد انتهاء الباقة السنوية، ثم تُحذف." } },
         { "@type": "Question", "name": "هل يمكنني استخدام نطاقي الخاص؟", "acceptedAnswer": { "@type": "Answer", "text": "نعم، مع Pro يمكنك ربط نطاقك الخاص مع شهادة SSL." } }
       ]
     }
@@ -522,13 +522,13 @@
 
     <script type="application/json" id="lp-pricing-i18n">
       {
-        "annual":  { "title": "Pro · سنوي", "price": "449", "period": "جنيه / سنة", "strike": "1,188 جنيه عند الدفع شهريًا", "note": "أي حوالي 37 جنيهًا في الشهر", "badge": "أفضل قيمة", "cta": "احصل على Pro السنوي" },
-        "monthly": { "title": "Pro · شهري", "price": "99",  "period": "جنيه / شهر", "strike": "",                            "note": "يُدفع شهريًا. ألغِ في أي وقت.", "badge": "مرن", "cta": "احصل على Pro الشهري" }
+        "annual":  { "title": "Pro · سنوي", "price": "{% price 'pro_annual' %}", "period": "جنيه / سنة", "strike": "{% annual_if_monthly %} جنيه عند الدفع شهريًا", "note": "أي حوالي {% annual_per_month %} جنيهًا في الشهر", "badge": "أفضل قيمة", "cta": "احصل على Pro السنوي" },
+        "monthly": { "title": "Pro · شهري", "price": "{% price 'monthly' %}",  "period": "جنيه / شهر", "strike": "",                            "note": "يُدفع شهريًا. ألغِ في أي وقت.", "badge": "مرن", "cta": "احصل على Pro الشهري" }
       }
     </script>
     <div class="lp-billing" role="tablist" aria-label="مدة الاشتراك">
       <button type="button" id="switch-monthly" role="tab" aria-selected="false" onclick="selectLandingPlan('monthly')">شهري</button>
-      <button type="button" id="switch-annual" role="tab" aria-selected="true" onclick="selectLandingPlan('annual')">سنوي <em>وفّر 739 جنيهًا</em></button>
+      <button type="button" id="switch-annual" role="tab" aria-selected="true" onclick="selectLandingPlan('annual')">سنوي <em>وفّر {% annual_saving %} جنيهًا</em></button>
     </div>
 
     <div class="lp-plans">
@@ -541,7 +541,7 @@
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>ابنِ معرضك بالكامل وخصّصه</span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>مشاريع وريلز وفيديوهات بلا حدود</span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>كل التصاميم المميزة</span></li>
-          <li>{% include "core/landing/_icon.html" with i="check" %}<span>رفع الفيديوهات مباشرة</span></li>
+          <li>{% include "core/landing/_icon.html" with i="check" %}<span>روابط YouTube و Vimeo و Drive</span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>كتابة النبذة بالذكاء الاصطناعي</span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>معاينة خاصة كاملة</span></li>
           <li class="off">{% include "core/landing/_icon.html" with i="x" %}<span>رابط عام على skillifly.cloud/you</span></li>
@@ -555,10 +555,10 @@
       <div class="lp-plan lp-plan--pro lp-reveal" data-delay="1" id="pricing-pro">
         <span class="lp-plan-badge" id="pro-badge">أفضل قيمة</span>
         <span class="lp-plan-name" id="pro-title">Pro · سنوي</span>
-        <div class="lp-price"><b id="pro-price">449</b><span id="pro-period">جنيه / سنة</span></div>
-        <p class="lp-plan-sub"><s id="pro-strike">1,188 جنيه عند الدفع شهريًا</s></p>
-        <p class="lp-plan-sub" id="pro-note" style="color:#E6E3F3;font-weight:700">أي حوالي 37 جنيهًا في الشهر</p>
-        <span class="lp-plan-save" id="pro-savings-pill">توفّر 739 جنيهًا</span>
+        <div class="lp-price"><b id="pro-price">{% price 'pro_annual' %}</b><span id="pro-period">جنيه / سنة</span></div>
+        <p class="lp-plan-sub"><s id="pro-strike">{% annual_if_monthly %} جنيه عند الدفع شهريًا</s></p>
+        <p class="lp-plan-sub" id="pro-note" style="color:#E6E3F3;font-weight:700">أي حوالي {% annual_per_month %} جنيهًا في الشهر</p>
+        <span class="lp-plan-save" id="pro-savings-pill">توفّر {% annual_saving %} جنيهًا</span>
         <hr>
         <ul class="lp-feats">
           <li>{% include "core/landing/_icon.html" with i="check" %}<span><b>كل ما في الخطة المجانية</b>، بالإضافة إلى:</span></li>
@@ -567,7 +567,7 @@
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>نطاق خاص مع SSL</span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>إعدادات SEO</span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>مساعد Skillifly AI</span></li>
-          <li>{% include "core/landing/_icon.html" with i="check" %}<span>مساحة أكبر لرفع الفيديوهات</span></li>
+          <li id="pro-storage"><span class="lp-feat-on">{% include "core/landing/_icon.html" with i="check" %}</span><span class="lp-feat-off">{% include "core/landing/_icon.html" with i="x" %}</span><span>10 جيجابايت مساحة تخزين للفيديو <em class="lp-new">جديد</em></span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>وصول مبكر للتصاميم الجديدة ودعم ذو أولوية</span></li>
         </ul>
         <a href="{% url 'arabic_manual_payment' 'pro_annual' %}" id="pro-cta"
@@ -606,11 +606,11 @@
       </details>
       <details>
         <summary>ماذا أحصل عليه مع Pro؟<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>
-        <div>معرضك المنشور على skillifly.cloud/you، وتحليلات الزوار، ونطاقك الخاص مع SSL، وإعدادات SEO، ومساعد Skillifly AI، ومساحة رفع أكبر، ووصول مبكر للتصاميم الجديدة، ودعم ذو أولوية.</div>
+        <div>معرضك المنشور على skillifly.cloud/you، وتحليلات الزوار، ونطاقك الخاص مع SSL، وإعدادات SEO، ومساعد Skillifly AI، ووصول مبكر للتصاميم الجديدة، ودعم ذو أولوية. وتضيف الباقة السنوية 10 جيجابايت لتخزين الفيديو، ويمكنك زيادة 10 جيجابايت أخرى مقابل {% price 'storage_10gb' %} جنيه في السنة.</div>
       </details>
       <details>
         <summary>هل أرفع الفيديوهات أم أستخدم الروابط فقط؟<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>
-        <div>كلاهما. الصق رابط YouTube أو Vimeo، أو ارفع ملفات الفيديو مباشرة إلى Skillifly. وتحصل الريلز والفيديوهات الطويلة على صفحات خاصة بها.</div>
+        <div>كلاهما. الصق رابط YouTube أو Vimeo في أي باقة، أو ارفع ملفات الفيديو مباشرة إلى Skillifly مع الباقة السنوية التي تشمل 10 جيجابايت. وتحصل الريلز والفيديوهات الطويلة على صفحات خاصة بها.</div>
       </details>
       <details>
         <summary>هل يمكنني تغيير التصميم لاحقًا؟<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>
@@ -626,7 +626,7 @@
       </details>
       <details>
         <summary>ماذا يحدث عند انتهاء اشتراكي؟<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>
-        <div>لا يُحذف شيء. يتحول معرضك إلى خاص حتى تجدد، ثم يعود على نفس الرابط بكل محتواه.</div>
+        <div>يتحول معرضك إلى خاص حتى تجدد، ثم يعود على نفس الرابط بكل محتواه. الفيديوهات التي رفعتها إلى Skillifly تبقى محفوظة 60 يومًا بعد انتهاء الباقة السنوية، ثم تُحذف.</div>
       </details>
       <details>
         <summary>هل المنصة لمحرري الفيديو فقط؟<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>

@@ -636,7 +636,7 @@ Users can organize and customize 8 primary portfolio sections:
 ### 5. Plans, Custom Domains & Analytics:
 - **Free Plan**: Unlimited video showcases, standard themes, hosted at `skillifly.cloud/<username>`.
 - **Pro Monthly (99 EGP / 30 days)**: All themes unlocked, custom project categories, analytics dashboard.
-- **Pro Annual (449 EGP / 365 days)**: Everything in Pro + **Custom Domain Connection** (e.g. `yourname.film` with automatic Let's Encrypt SSL).
+- **Pro Annual (799 EGP / 365 days)**: Everything in Pro + **Custom Domain Connection** (e.g. `yourname.film` with automatic Let's Encrypt SSL) + **10 GB of video storage** to upload videos straight to the portfolio. Extra storage: 10 GB for 250 EGP a year, annual subscribers only. Monthly and free accounts use video links and cannot upload.
 - **Analytics**: 30-day visitor tracking, session duration, device breakdown, and per-project video play click events.
 
 ---

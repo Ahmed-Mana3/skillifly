@@ -802,6 +802,13 @@
   .lp-plan--pro .lp-feats li { color: #E6E3F3; }
   .lp-plan--pro .lp-feats li svg { color: #B79CFF; }
   .lp-feats b { font-weight: 700; }
+  .lp-new { display: inline-block; font-style: normal; font-size: .7rem; font-weight: 800; line-height: 1; padding: 4px 8px; border-radius: 999px; margin-inline-start: 4px; background: var(--gold); color: var(--ink); vertical-align: middle; }
+  .lp-feat-off { display: none; }
+  .lp-feat-on, .lp-feat-off svg { line-height: 0; }
+  #pro-storage.off .lp-feat-on, #pro-storage.off .lp-new { display: none; }
+  #pro-storage.off .lp-feat-off { display: inline; }
+  .lp-plan--pro #pro-storage.off { display: flex !important; color: #8E8AA6; }
+  .lp-plan--pro #pro-storage.off svg { color: #6B6785; }
   .lp-plan-foot { margin-top: 12px; text-align: center; font-size: .78rem; color: var(--faint); }
   .lp-plan--pro .lp-plan-foot { color: #8E8AA6; }
   .lp-paybar { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 28px; margin-top: 40px; font-size: .86rem; font-weight: 600; color: var(--muted); }

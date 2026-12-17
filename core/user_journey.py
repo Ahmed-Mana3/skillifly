@@ -37,7 +37,7 @@ from core import activity_report as ar
 from core.launch import STEPS as LAUNCH_STEPS, XP
 from core.models import (
     ActivationEvent, AffiliateProfile, AgentConversation, AgentMessage, AnalyticsEvent, AnalyticsVisit,
-    ClientReview, ClientService, CustomDomain, CustomUser, DiscountCode, FreeEdit, HeardAboutResponse, ManualPayment, NudgeLog,
+    ClientReview, ClientService, CustomDomain, CustomUser, DiscountCode, FreeEdit, HeardAboutResponse, ManualPayment, StoragePack, NudgeLog,
     PaymentTrackingEvent, PersonalInfo, Profile, Project, ProjectCategory, Review, SchoolStudent,
     SchoolVideoRating, Skill, UserAccount, UserPayment, Video,
 )
@@ -313,7 +313,8 @@ def _payment_rows(user, now):
     for t in tracking:
         before = '' if t.user_id else 'Before signing in'
         plan = PLAN_LABELS.get('annual' if t.plan_type == 'pro_annual' else 'monthly' if t.plan_type else '', '')
-        detail = ' · '.join(filter(None, (plan and f'{plan} plan', before)))
+        what = 'Extra storage' if t.plan_type == 'storage_10gb' else plan and f'{plan} plan'
+        detail = ' · '.join(filter(None, (what, before)))
         if t.event_type == 'page_view':
             rows.append(_ev(t.created_at, 'payments', f'Opened {PAGE_LABELS.get(t.page, t.page)}', detail,
                             tone='bad' if t.page == 'payment_failure' else ''))
@@ -349,6 +350,16 @@ def _payment_rows(user, now):
     if ends and max(ends) <= now:
         rows.append(_ev(max(ends), 'payments', 'Plan ran out, portfolio went offline', tone='bad'))
 
+    for s in StoragePack.objects.filter(user=user):
+        gb = f'{s.size_bytes // 1024 ** 3} GB of extra storage'
+        if s.status == 'pending':
+            rows.append(_ev(s.created_at, 'payments', f'Started a card checkout for {gb} ({_money(s.amount)} EGP)', 'Not completed', tone='warn'))
+        else:
+            rows.append(_ev(s.created_at, 'payments', f'Paid {_money(s.amount)} EGP for {gb}',
+                            'Renewal' if s.renews_id else '', tone='good'))
+            if s.expires_at and s.expires_at <= now and s.status == 'paid':
+                rows.append(_ev(s.expires_at, 'payments', 'Extra storage ran out', tone='bad'))
+
     receipts = list(ManualPayment.objects.filter(user=user).select_related('user', 'reviewed_by').order_by('created_at'))
     for m in receipts:
         tone = {'verified': 'good', 'rejected': 'bad', 'needs_review': 'warn'}.get(m.status, '')
@@ -363,7 +374,8 @@ def _payment_rows(user, now):
             by = f' by {m.reviewed_by.username}' if m.reviewed_by else ''
             rows.append(_ev(m.reviewed_at, 'payments', f'Receipt {verdict}{by}',
                             f'{_money(m.amount_expected)} EGP {m.get_payment_method_display()} receipt'
-                            + (': plan switched off' if verdict == 'rejected' else ''),
+                            + ((': storage removed' if m.plan_type == 'storage_10gb' else ': plan switched off')
+                               if verdict == 'rejected' else ''),
                             tone='bad' if verdict == 'rejected' else 'good'))
     return rows, tracking, payments, receipts
 

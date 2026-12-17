@@ -166,7 +166,7 @@
                 <div class="rc-amount">
                     <strong>EGP {{ r.amount_expected|floatformat:"-2" }}</strong>
                     {% if r.discount_pct and r.discount_code_used %}<s>{{ r.list_price|floatformat:"0" }}</s>{% endif %}
-                    <span class="pr-sub" style="display:inline">{{ r.plan_label }} plan{% if r.discount_code_used %} · coupon <b>{{ r.discount_code_used }}</b>{% if r.discount_pct %} (−{{ r.discount_pct }}%){% endif %}{% endif %}</span>
+                    <span class="pr-sub" style="display:inline">{{ r.plan_label }}{% if not r.is_storage %} plan{% endif %}{% if r.discount_code_used %} · coupon <b>{{ r.discount_code_used }}</b>{% if r.discount_pct %} (−{{ r.discount_pct }}%){% endif %}{% endif %}</span>
                 </div>
 
                 <dl class="rc-facts">
@@ -203,14 +203,14 @@
                         <summary class="pr-btn is-danger">Reject…</summary>
                         <form method="post" class="rc-reject-form">{% csrf_token %}
                             <input type="hidden" name="action" value="reject"><input type="hidden" name="id" value="{{ r.id }}">
-                            <p>Rejecting turns off the plan this receipt paid for{% if r.plan_live %} (live until {{ r.plan_end|date:"j M Y" }}){% endif %}. @{{ r.user.username }}'s portfolio goes offline unless another plan is running.</p>
+                            <p>{% if r.is_storage %}Rejecting takes the extra storage back. Their plan and portfolio stay on; videos over the limit get the 60-day warning.{% else %}Rejecting turns off the plan this receipt paid for{% if r.plan_live %} (live until {{ r.plan_end|date:"j M Y" }}){% endif %}. @{{ r.user.username }}'s portfolio goes offline unless another plan is running.{% endif %}</p>
                             <div class="rc-reasons" role="radiogroup" aria-label="Reason">
                                 {% for code, label in reasons %}<label><input type="radio" name="reason" value="{{ code }}" required> {{ label }}</label>{% endfor %}
                             </div>
                             <input type="text" name="note" maxlength="300" placeholder="Note for the team (optional)" aria-label="Note">
                             <div class="rc-reject-row">
                                 <button type="button" class="pr-btn" data-close-reject>Cancel</button>
-                                <button type="submit" class="pr-btn pr-btn-danger">Reject and turn plan off</button>
+                                <button type="submit" class="pr-btn pr-btn-danger">{% if r.is_storage %}Reject and remove storage{% else %}Reject and turn plan off{% endif %}</button>
                             </div>
                         </form>
                     </details>

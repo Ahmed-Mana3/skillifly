@@ -4,6 +4,10 @@
 * Plan ended: the videos stop playing at once, the dashboard counts down
   ``settings.VIDEO_RETENTION_DAYS`` days, and renewing (annual) inside that time brings them back.
 * Countdown over: ``purge_expired`` deletes them for good.
+
+Extra storage (``StoragePack``) is its own yearly subscription. When a pack ends and the videos no
+longer fit, everything keeps playing but nothing new can be uploaded, and the same countdown runs.
+Then ``purge_overflow`` deletes the newest videos until the rest fits.
 """
 
 import logging
@@ -11,11 +15,11 @@ import math
 from datetime import timedelta
 
 from django.conf import settings
-from django.db.models import Sum
+from django.db.models import Max, Sum
 from django.utils import timezone
 
 from core import r2_video
-from core.models import CustomUser, Video
+from core.models import CustomUser, StoragePack, UserPayment, Video
 
 logger = logging.getLogger('core')
 
@@ -88,6 +92,99 @@ def deletion_countdown(user):
         'left_pct': min(100, round(100 * days_left / total)) if total else 0,
         'urgent': days_left <= 14,
     }
+
+
+def _ended_packs(user):
+    """(packs still in their grace period, packs past it), each with ``delete_at``.
+
+    The grace period never starts before the latest annual payment: someone who comes back after
+    months away gets the full warning, not a deletion the next night.
+    """
+    now = timezone.now()
+    back_since = UserPayment.objects.filter(
+        user=user, status='paid', subscription__days__gte=365).aggregate(d=Max('date'))['d']
+    waiting, over = [], []
+    for p in StoragePack.objects.filter(
+            user=user, status__in=('paid', 'rejected'), starts_at__isnull=False, expires_at__lte=now):
+        p.delete_at = max(p.expires_at, back_since or p.expires_at) + timedelta(days=settings.VIDEO_RETENTION_DAYS)
+        (waiting if p.delete_at > now else over).append(p)
+    return sorted(waiting, key=lambda p: p.delete_at), over
+
+
+def _over(videos, allowed):
+    """The newest videos that have to go for the rest to fit in ``allowed`` bytes."""
+    used = sum(v.size_bytes or 0 for v in videos)
+    extra = []
+    for v in sorted(videos, key=lambda v: (v.created_at, v.pk), reverse=True):
+        if used <= allowed:
+            break
+        extra.append(v)
+        used -= v.size_bytes or 0
+    return extra
+
+
+def _ready_videos(user):
+    return list(Video.objects.filter(user=user, storage='r2', status='ready'))
+
+
+def storage_countdown(user):
+    """The "renew your extra storage or lose these videos" label, or None."""
+    if not user.has_active_annual_plan:
+        return None   # the whole library is on deletion_countdown instead
+    ended, _ = _ended_packs(user)
+    if not ended:
+        return None
+    quota, videos = user.storage_quota_bytes, _ready_videos(user)
+    extra = _over(videos, quota)
+    if not extra:
+        return None
+    used = sum(v.size_bytes or 0 for v in videos)
+    # Packs leave the grace period one by one; the first that no longer fits sets the date.
+    allowed, pack = quota + sum(p.size_bytes for p in ended), ended[-1]
+    for p in ended:
+        allowed -= p.size_bytes
+        if used > allowed:
+            pack = p
+            break
+    delete_at = pack.delete_at
+    total = settings.VIDEO_RETENTION_DAYS
+    days_left = max(0, math.ceil((delete_at - timezone.now()) / timedelta(days=1)))
+    return {
+        'days_left': days_left, 'total_days': total, 'delete_at': delete_at, 'count': len(extra),
+        'left_pct': min(100, round(100 * days_left / total)) if total else 0, 'urgent': days_left <= 14,
+        'pack': pack, 'video_ids': {v.pk for v in extra}, 'over_bytes': used - quota,
+    }
+
+
+def renewable_pack(user, pack_id):
+    """The pack a checkout link may renew: the user's own, ending within 30 days or already ended, not renewed yet."""
+    if not str(pack_id or '').isdigit():
+        return None
+    pack = StoragePack.objects.filter(user=user, pk=pack_id, status='paid').first()
+    if pack is None or pack.expires_at > timezone.now() + timedelta(days=30):
+        return None
+    return None if pack.renewals.filter(status='paid').exists() else pack
+
+
+def purge_overflow(dry_run=False):
+    """Delete videos over the limit for subscribers whose extra storage ended more than the retention period ago."""
+    deleted = failed = 0
+    for user in CustomUser.objects.filter(storage_packs__expires_at__lte=timezone.now()).distinct():
+        waiting, over = _ended_packs(user)
+        if not over or not user.has_active_annual_plan:
+            continue
+        allowed = user.storage_quota_bytes + sum(p.size_bytes for p in waiting)
+        for video in _over(_ready_videos(user), allowed):
+            if dry_run:
+                deleted += 1
+                continue
+            try:
+                r2_video.destroy(video)
+                deleted += 1
+                logger.info('video cleanup: user %s over the storage limit, video %s deleted', user.pk, video.cloudflare_uid)
+            except r2_video.R2VideoError:
+                failed += 1
+    return {'deleted': deleted, 'failed': failed}
 
 
 def purge_expired(dry_run=False):

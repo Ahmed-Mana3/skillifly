@@ -13,11 +13,13 @@ Definitions (the page prints them too):
 * Revenue is confirmed payments (status 'paid') above zero. Free activations (100% coupons,
   school codes, admin grants) are "free passes": counted, never added to revenue.
 * MRR (monthly recurring revenue) at a moment: for each customer with a paid plan running,
-  what they paid for it spread per 30 days (449 EGP for 365 days -> 36.90 EGP a month).
+  what they paid for it spread per 30 days (799 EGP for 365 days -> 65.67 EGP a month).
   When an early renewal overlaps the old plan, only the newest paid plan counts.
 * A plan renewed when the same customer paid again before it ended or within RENEWAL_GRACE
   after. Plans still inside that window are undecided and left out of the rate.
-* List prices are today's PLAN_CATALOGUE prices. Discount = list price minus what was paid.
+* List prices are the prices of the day of the payment (payments/pricing.py keeps past ones).
+  Discount = list price minus what was paid.
+* Extra storage (StoragePack) is shown on its own and is not part of revenue, MRR or renewals.
 
 Like the other manage reports nothing before REPORT_START_DATE counts, and staff/superuser
 accounts are left out unless the team toggle is on. Shared helpers come from payment_report
@@ -32,7 +34,7 @@ from statistics import median
 from django.db.models import Q
 from django.utils import timezone
 
-from core.models import CustomUser, ManualPayment, Profile, UserPayment
+from core.models import CustomUser, ManualPayment, Profile, StoragePack, UserPayment
 from core.payment_report import (
     METHOD_LABELS, PLAN_LABELS, REPORT_START_DATE, _bucket_index, _buckets, _delta, _money, _rate,
     payment_method, payment_plan, report_start, team_user_ids,
@@ -129,12 +131,14 @@ def plan_prices():
             'annual': Decimal(PLAN_CATALOGUE['pro_annual'][0])}
 
 
-def _list_price(days, prices):
+def _list_price(days, at):
+    """What a plan of this length cost on the day it was paid for."""
+    from payments import pricing
     if not days:
         return None
     if days >= 300:
-        return prices['annual']
-    return prices['monthly'] * max(1, round(days / 30))
+        return pricing.price_at('pro_annual', at)
+    return pricing.price_at('monthly', at) * max(1, round(days / 30))
 
 
 def _name(user):
@@ -143,11 +147,11 @@ def _name(user):
     return user.get_full_name().strip() or user.username
 
 
-def _record(p, prices):
+def _record(p):
     days = p.subscription.days if p.subscription else 0
     amount = p.amount or ZERO
     priced = amount > 0
-    list_price = _list_price(days, prices)
+    list_price = _list_price(days, p.date)
     return {
         'id': p.pk,
         'cust': p.user_id or f'deleted-{p.pk}',
@@ -168,12 +172,12 @@ def _record(p, prices):
     }
 
 
-def _load(exclude_ids, prices):
+def _load(exclude_ids):
     qs = (UserPayment.objects.filter(status='paid', date__gte=report_start())
           .select_related('subscription', 'user').order_by('date', 'id'))
     if exclude_ids:
         qs = qs.exclude(user_id__in=exclude_ids)
-    recs = [_record(p, prices) for p in qs]
+    recs = [_record(p) for p in qs]
     seen = set()
     for r in recs:  # oldest first, so the first priced payment per customer is "new"
         if not r['priced']:
@@ -184,6 +188,14 @@ def _load(exclude_ids, prices):
             r['kind'] = 'new'
             seen.add(r['cust'])
     return recs
+
+
+def storage_sales(period, exclude_ids, now):
+    """Extra storage bought in the period, and packs running now."""
+    packs = StoragePack.objects.exclude(user_id__in=exclude_ids).filter(status='paid')
+    sold = list(packs.filter(created_at__gte=period.start, created_at__lt=period.end).values_list('amount', flat=True))
+    return {'sold': len(sold), 'revenue_label': _money(sum(sold, ZERO)),
+            'running': packs.filter(starts_at__lte=now, expires_at__gt=now).count()}
 
 
 # ── Recurring revenue ───────────────────────────────────────────────────────
@@ -740,7 +752,7 @@ def build_report(period_param=DEFAULT_PERIOD, start=None, end=None, include_team
     period = resolve_period(period_param, start, end, now)
     exclude = set() if include_team else team_user_ids()
     prices = plan_prices()
-    recs = _load(exclude, prices)
+    recs = _load(exclude)
 
     cur = _period_totals(recs, period)
     prev = _period_totals(recs, period.previous) if period.previous else None
@@ -834,6 +846,7 @@ def build_report(period_param=DEFAULT_PERIOD, start=None, end=None, include_team
         'conversion': conversion,
         'receipts': ctx['receipts'],
         'prices': {k: _money(v) for k, v in prices.items()},
+        'storage': storage_sales(period, exclude, now),
         'orders': cur['orders'],
         'new_revenue_label': _money(cur['new_revenue']),
         'repeat_revenue_label': _money(cur['revenue'] - cur['new_revenue']),

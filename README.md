@@ -188,7 +188,7 @@ only gates SSL/canonical display). Verified domains are injected into
 ### Payments flow
 
 - Plans are defined in `payments/views.py` (`PLAN_CATALOGUE`): Monthly 99 EGP/30d,
-  Annual 449 EGP/365d. (The old 6-Month plan was removed; legacy `pro_monthly`
+  Annual 799 EGP/365d (prices live in `payments/pricing.py`). (The old 6-Month plan was removed; legacy `pro_monthly`
   payments may still exist in the DB.)
 - `UserPayment.is_active` == `status='paid'` and still within the plan's day window.
 - Portfolio visibility auto-flips to private when the last payment expires.
