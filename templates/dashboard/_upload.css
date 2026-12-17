@@ -98,7 +98,7 @@ Prefix `vu-` to keep it clear of the shared design system.
 .vu-item { flex-wrap: wrap; }
 .vu-item__body { flex-basis: 180px; }
 .vu-item__select { width: auto; max-width: 210px; padding: 7px 10px; font-size: 12.5px; }
-.vu-delete { font-size: 12.5px; font-weight: 700; color: #be123c; padding: 7px 10px; border-radius: 10px; background: transparent; border: 1px solid transparent; cursor: pointer; }
+.vu-delete { margin-inline-start: auto; font-size: 12.5px; font-weight: 700; color: #be123c; padding: 7px 10px; border-radius: 10px; background: transparent; border: 1px solid transparent; cursor: pointer; }
 .vu-delete:hover { background: #fff1f2; }
 .vu-delete.is-asking { background: #be123c; color: #fff; }
 .vu-delete:disabled { opacity: .55; cursor: default; }
