@@ -238,7 +238,9 @@
         <!-- Main Player -->
         <main class="player-col">
             <div class="player-box">
-                {% if project.url %}
+                {% if project.r2_video or project.r2_paused %}
+                    {% include "portfolios/common/r2_player.html" with mode="film" %}
+                {% elif project.url %}
                     {% if 'cloudflarestream.com' in project.url %}
                         <iframe src="{{ project.embed_url }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
                     {% elif 'youtube.com' in project.url or 'youtu.be' in project.url %}

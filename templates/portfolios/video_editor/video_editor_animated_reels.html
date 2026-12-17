@@ -339,10 +339,15 @@
     <div class="reels-container" id="reelsContainer">
         {% for project in projects %}
         <div class="reel-slide" id="reel-{{ project.id }}" data-project-id="{{ project.id }}" data-url="{{ project.url }}">
-            <div class="ambient-glow" id="glow-{{ project.id }}"></div>
+            <div class="ambient-glow" id="glow-{{ project.id }}"{% if project.r2_video.poster %} style="background-image:url('{{ project.r2_video.poster }}')"{% endif %}></div>
             <div class="video-wrapper">
+                {% if project.r2_video or project.r2_paused %}
+                {# No #player-<id> here, so the script below leaves this slide to static/js/sf_player.js. #}
+                <div class="video-content">{% include "portfolios/common/r2_player.html" with mode="reel" %}</div>
+                {% else %}
                 <div class="loading-shimmer"></div>
                 <div id="player-{{ project.id }}" class="video-content"></div>
+                {% endif %}
             </div>
 
             <div class="reel-overlay">
@@ -361,11 +366,13 @@
             </div>
 
             <div class="reel-actions">
+                {% if project.url and not project.r2_video %}
                 <div class="action-btn" title="View Source">
                     <a href="{{ project.url }}" target="_blank" style="color: inherit; display:flex; align-items:center; justify-content:center;">
                         <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                     </a>
                 </div>
+                {% endif %}
             </div>
         </div>
         {% empty %}
@@ -481,6 +488,7 @@
                 if (!id) return;
                 
                 const playerContainer = document.getElementById(`player-${id}`);
+                if (!playerContainer) return; // contact slide, or an uploaded video (static/js/sf_player.js)
                 const shimmer = entry.target.querySelector('.loading-shimmer');
                 const glow = document.getElementById(`glow-${id}`);
 

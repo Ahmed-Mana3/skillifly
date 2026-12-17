@@ -100,7 +100,7 @@ The whole "Upload a video" page body, shared by upload_video.html and arabic_upl
     {% if not theme_plays_uploads %}
     <div class="vu-alert vu-alert--info" id="vu-theme-note">
       <i data-lucide="info"></i>
-      <span>{% if ar %}الفيديوهات المرفوعة تعمل حاليًا في تصميم Animated Dark فقط، وسنضيف باقي التصاميم قريبًا. يمكنك الرفع الآن، وستظهر الفيديوهات عند استخدامه. <a href="{% url 'arabic_themes' %}" class="underline">عرض التصاميم</a>{% else %}Uploaded videos play in the Animated Dark theme for now; the other themes are next. You can upload today, and your videos appear once you use it. <a href="{% url 'themes' %}" class="underline">See themes</a>{% endif %}</span>
+      <span>{% if ar %}الفيديوهات المرفوعة تعمل في تصاميم محرري الفيديو. يمكنك الرفع الآن، وستظهر الفيديوهات عند اختيار أحدها. <a href="{% url 'arabic_themes' %}" class="underline">عرض التصاميم</a>{% else %}Uploaded videos play in the Video Editor themes. You can upload now, and your videos appear once you pick one of them. <a href="{% url 'themes' %}" class="underline">See themes</a>{% endif %}</span>
     </div>
     {% endif %}
 

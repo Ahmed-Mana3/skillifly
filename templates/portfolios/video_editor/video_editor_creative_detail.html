@@ -373,7 +373,9 @@
         <!-- Player Column -->
         <div class="player-col">
             <div class="player-box">
+                {% if project.r2_video or project.r2_paused %}{% include "portfolios/common/r2_player.html" with mode="film" %}{% else %}
                 <iframe id="mainPlayer" src="" allow="autoplay; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                {% endif %}
             </div>
 
             <h1 class="video-title">{{ project.title }}</h1>
@@ -450,6 +452,7 @@
         </div>
     </footer>
 
+    {% if not project.r2_video and not project.r2_paused %}
     <script>
         const videoUrl = "{{ project.url|default:'' }}";
         const player   = document.getElementById('mainPlayer');
@@ -508,5 +511,6 @@
                 </div>`;
         }
     </script>
+    {% endif %}
 </body>
 </html>

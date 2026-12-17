@@ -2,8 +2,10 @@
 import json
 from datetime import datetime, timedelta, timezone as tz
 from io import StringIO
+from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -37,8 +39,14 @@ class FakeR2:
                 'head_object': {'ContentLength': self.size}}.get(action, {})
 
 
-def use_theme(user, name='Animated Dark'):
-    category, _ = Category.objects.get_or_create(name='Video Editor')
+VIDEO_THEMES = (
+    'Minimal', 'Pro', 'Creative', 'Creative White', 'Animated', 'Animated Dark', 'Editorial Studio', 'Categories',
+    'Categories White', 'Monochrome', 'Yellow', 'Cyan', 'Kinetic', 'Space', 'Minimal Gallery', 'Crimson',
+)
+
+
+def use_theme(user, name='Animated Dark', category_name='Video Editor'):
+    category, _ = Category.objects.get_or_create(name=category_name)
     theme, _ = Theme.objects.get_or_create(category=category, name=name)
     profile, _ = Profile.objects.get_or_create(user=user)
     profile.theme, profile.is_public = theme, True
@@ -253,7 +261,7 @@ class FinishUploadTests(TempMediaMixin, TestCase):
         self.assertIn('delete_object', self.r2.calls)
 
     def test_new_project_needs_a_theme_that_can_play_it(self):
-        use_theme(self.user, 'Creative')
+        use_theme(self.user, 'Classic', 'Developer')
         self.assertEqual(self.finish().json()['code'], 'theme_unsupported')
         self.assertEqual(self.finish(project='').status_code, 200)
         self.assertEqual(Project.objects.count(), 0)
@@ -341,16 +349,44 @@ class PortfolioTests(TestCase):
     def lapse(self, days=1):
         UserPayment.objects.filter(user=self.user).update(date=timezone.now() - timedelta(days=365 + days))
 
-    def test_uploads_play_in_animated_dark(self):
-        reels, gallery, detail = self.pages()
-        self.assertIn('data-sfp="reel"', reels)
-        self.assertIn('X-Amz-Signature', reels)
-        self.assertIn('My film', gallery)
-        self.assertIn('data-sfp="film"', detail)
-        self.assertNotIn('id="mainPlayer"', detail)   # the upload wins over the YouTube link
+    def test_uploads_play_in_every_video_editor_theme(self):
+        for name in VIDEO_THEMES:
+            with self.subTest(theme=name):
+                use_theme(self.user, name)
+                reels, gallery, detail = self.pages()
+                self.assertIn('data-sfp=', reels)
+                self.assertIn('X-Amz-Signature', reels)
+                self.assertNotIn(f'id="player-{self.reel.pk}"', reels)  # the theme's own player stays out
+                self.assertIn('My film', gallery)
+                self.assertIn('data-sfp="film"', detail)
+                self.assertNotRegex(detail, r'id="main-?player"|id="mainPlayer"|youtube\.com/embed/dQw')   # the upload wins over the link
+                self.assertEqual(self.client.get('/sara/').status_code, 200)
 
-    def test_other_themes_are_unchanged(self):
-        use_theme(self.user, 'Creative')
+    def test_links_still_play_next_to_uploads(self):
+        linked = Project.objects.create(user=self.user, title='Linked', video_type='reel', url='https://youtu.be/dQw4w9WgXcQ')
+        for name in VIDEO_THEMES:
+            use_theme(self.user, name)
+            marker = 'data-embed="https://www.youtube.com/embed/' if name == 'Space' else f'id="player-{linked.pk}"'
+            self.assertIn(marker, self.pages()[0], name)
+
+    def test_every_video_editor_template_knows_the_player(self):
+        """A new theme's reels or detail page without the player would silently show nothing."""
+        folder = Path(settings.BASE_DIR) / 'templates/portfolios/video_editor'
+        pages = [*folder.glob('*_reels.html'), *folder.glob('*_detail.html')]
+        self.assertGreater(len(pages), 25)
+        missing = [p.name for p in pages if 'common/r2_player.html' not in p.read_text(encoding='utf-8')]
+        self.assertEqual(missing, [])
+
+    def test_cards_show_the_cover_when_the_project_has_no_image(self):
+        Video.objects.filter(project=self.film).update(poster='video_posters/cover.jpg')
+        for name in VIDEO_THEMES:
+            use_theme(self.user, name)
+            self.assertIn('video_posters/cover.jpg', self.pages()[1], name)
+        self.film.refresh_from_db()
+        self.assertFalse(self.film.image)   # only for display, never saved
+
+    def test_other_categories_are_unchanged(self):
+        use_theme(self.user, 'Classic', 'Developer')
         reels, _, detail = self.pages()
         self.assertNotIn('data-sfp', reels + detail)
         self.assertIn('My reel', reels)
@@ -485,7 +521,7 @@ class UploadPageTests(TestCase):
 
     def test_unsupported_theme_is_told(self):
         user = annual_user()
-        use_theme(user, 'Creative')
+        use_theme(user, 'Classic', 'Developer')
         response = self.page(user)
         self.assertContains(response, 'id="vu-theme-note"')
         self.assertNotContains(response, 'value="new"')

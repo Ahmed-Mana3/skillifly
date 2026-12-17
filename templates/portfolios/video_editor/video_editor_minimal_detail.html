@@ -246,7 +246,9 @@
 
     <div class="container">
         <div class="video-container">
+            {% if project.r2_video or project.r2_paused %}{% include "portfolios/common/r2_player.html" with mode="film" %}{% else %}
             <iframe id="main-player" src="" allow="autoplay; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+            {% endif %}
         </div>
 
         <div class="project-meta">
@@ -300,7 +302,7 @@
         // Set main video
         const url = "{{ project.url }}";
         const player = document.getElementById('main-player');
-        player.src = getEmbedUrl(url) || url;
+        if (player) player.src = getEmbedUrl(url) || url; // no iframe for an uploaded video
 
         window.SF_ANALYTICS = { username: "{{ username }}" };
     </script>

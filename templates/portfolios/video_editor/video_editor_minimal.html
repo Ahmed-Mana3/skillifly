@@ -1363,7 +1363,7 @@
             fetchpriority="{% if forloop.counter <= 4 %}high{% else %}low{% endif %}" decoding="async" width="640"
             height="360">
           {% endif %}
-          {% if project.url %}
+          {% if project.url or project.r2_video %}
           <div class="play-badge">▶</div>
           {% endif %}
         </div>
@@ -1372,7 +1372,7 @@
           {% if project.details %}
           <div class="project-description">{{ project.details }}</div>
           {% endif %}
-          {% if project.url %}
+          {% if project.url or project.r2_video %}
           <a href="{% if project.video_type == 'reel' %}/{{ username }}/reels/#reel-{{ project.id }}{% else %}/{{ username }}/long-videos/{{ project.slug }}/{% endif %}" class="project-link">
             View Project
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">

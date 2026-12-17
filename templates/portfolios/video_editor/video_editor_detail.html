@@ -279,8 +279,6 @@
                 <div class="related-thumb">
                     {% if other.image %}
                     <img src="{% url 'image_thumb' other.image.name 800 %}" alt="{{ other.title }}" loading="lazy" decoding="async" width="800" height="450">
-                    {% elif other.r2_video.poster %}
-                    <img src="{{ other.r2_video.poster }}" alt="{{ other.title }}" loading="lazy" decoding="async">
                     {% else %}
                     <img src="https://img.youtube.com/vi/{{ other.url|slice:'-11:' }}/mqdefault.jpg" alt="{{ other.title }}">
                     {% endif %}

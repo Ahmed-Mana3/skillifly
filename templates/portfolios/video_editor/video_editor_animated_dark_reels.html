@@ -341,7 +341,7 @@
 
     <div class="reels-container" id="reelsContainer">
         {% for project in projects %}
-        <div class="reel-slide" id="reel-{{ project.id }}" data-project-id="{{ project.id }}" data-url="{{ project.url|default_if_none:'' }}"{% if project.r2_video or project.r2_paused %} data-r2{% endif %}>
+        <div class="reel-slide" id="reel-{{ project.id }}" data-project-id="{{ project.id }}" data-url="{{ project.url|default_if_none:'' }}">
             <div class="ambient-glow" id="glow-{{ project.id }}"{% if project.r2_video.poster %} style="background-image:url('{{ project.r2_video.poster }}')"{% endif %}></div>
             <div class="video-wrapper">
                 {% if project.r2_video or project.r2_paused %}
@@ -487,9 +487,10 @@
             entries.forEach(entry => {
                 const id = entry.target.dataset.projectId;
                 const url = entry.target.dataset.url;
-                if (!id || 'r2' in entry.target.dataset) return; // uploaded videos: static/js/sf_player.js
+                if (!id) return;
                 
                 const playerContainer = document.getElementById(`player-${id}`);
+                if (!playerContainer) return; // uploaded video (static/js/sf_player.js)
                 const shimmer = entry.target.querySelector('.loading-shimmer');
                 const glow = document.getElementById(`glow-${id}`);
 

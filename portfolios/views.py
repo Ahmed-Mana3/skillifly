@@ -808,6 +808,7 @@ def portfolio_category_detail(request, username, category_id):
     else:
         category = get_object_or_404(ProjectCategory, user=user, id=category_id)
         projects = Project.objects.filter(user=user, category=category)
+    projects = attach_uploads(projects, user, profile, show_paused=_can_view_private(request, user))
 
     # simple view tracking
     cat_key = f'viewed_category_{category.id}'

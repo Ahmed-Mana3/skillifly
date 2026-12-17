@@ -236,7 +236,9 @@
         {% for project in projects %}
         <article class="reel" id="reel-{{ project.id }}" data-project-id="{{ project.id }}">
             <div class="reel-stage">
-                {% if project.uploaded_video %}
+                {% if project.r2_video or project.r2_paused %}
+                {% include "portfolios/common/r2_player.html" with mode="film" %}
+                {% elif project.uploaded_video %}
                 <button class="reel-play" type="button" data-embed="{{ project.uploaded_video.embed_url }}" aria-label="Play {{ project.title }}">
                     {% if project.image %}
                     <img src="{% url 'image_thumb' project.image.name 700 %}" alt="{{ project.title }}" loading="lazy" decoding="async" width="700" height="1244">

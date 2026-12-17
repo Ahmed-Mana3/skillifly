@@ -19,20 +19,15 @@ from core.models import CustomUser, Video
 
 logger = logging.getLogger('core')
 
-#: Video-editor themes whose pages can play an uploaded file. Add a theme here once its
-#: reels page includes portfolios/common/r2_player.html (the shared detail page already does).
-THEMES_WITH_PLAYER = {'animated_dark'}
-
 #: An upload that has not finished after this long was abandoned (its signed links are dead too).
 ABANDONED_AFTER = timedelta(hours=26)
 
 
 def theme_plays_uploads(profile):
-    theme = getattr(profile, 'theme', None)
-    category = getattr(theme, 'category', None)
-    if not category or category.name.lower().replace(' ', '_') != 'video_editor':
-        return False
-    return theme.name.lower().replace(' ', '_') in THEMES_WITH_PLAYER
+    """Every Video Editor theme plays uploads (core.test_r2_video checks their templates);
+    developer and student themes have no video pages."""
+    category = getattr(getattr(profile, 'theme', None), 'category', None)
+    return bool(category) and category.name.lower().replace(' ', '_') == 'video_editor'
 
 
 def attach_uploads(projects, owner, profile, show_paused=False):
@@ -60,6 +55,8 @@ def attach_uploads(projects, owner, profile, show_paused=False):
         if v and playing:
             p.r2_video = {'src': r2_video.play_url(v.r2_key), 'poster': v.poster.url if v.poster else '',
                           'width': v.width, 'height': v.height}
+            if v.poster and not p.image:
+                p.image = v.poster.name   # for this page only: cards show the cover instead of a placeholder
         elif v and not p.url:
             if not show_paused:
                 continue

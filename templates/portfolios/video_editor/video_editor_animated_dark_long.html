@@ -378,8 +378,6 @@
                 <div class="thumbnail-wrapper" data-url="{{ project.url }}">
                     {% if project.image %}
                     <img src="{% url 'image_thumb' project.image.name 800 %}" alt="{{ project.title }}" loading="lazy" decoding="async" width="800" height="450">
-                    {% elif project.r2_video.poster %}
-                    <img src="{{ project.r2_video.poster }}" alt="{{ project.title }}" loading="lazy" decoding="async">
                     {% else %}
                     <!-- Fallback is handled by JS -->
                     <img class="yt-thumb" src="" alt="{{ project.title }}">

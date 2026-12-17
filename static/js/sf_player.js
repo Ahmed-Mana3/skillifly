@@ -137,6 +137,8 @@
   }
 
   // --- Film: one long video with full controls --------------------------------
+  var playing = null;
+
   function film(box) {
     var player = base(box), video = player.video;
     box.classList.add('sfp--film');
@@ -215,7 +217,13 @@
     ['pointermove', 'pointerdown', 'focusin'].forEach(function (type) { box.addEventListener(type, awake); });
     box.addEventListener('mouseleave', function () { if (!video.paused) box.classList.add('is-idle'); });
 
-    video.addEventListener('play', function () { box.classList.add('is-started'); set(play, 'pause', 'Pause'); awake(); });
+    video.addEventListener('play', function () {
+      if (playing && playing !== player) playing.pause();   // a page of cards: one at a time
+      playing = player;
+      box.classList.add('is-started');
+      set(play, 'pause', 'Pause');
+      awake();
+    });
     video.addEventListener('pause', function () { set(play, 'play', 'Play'); awake(); });
     video.addEventListener('ended', function () { box.classList.remove('is-started'); });
     video.addEventListener('volumechange', mutedIcon);

@@ -200,13 +200,13 @@
             border: 1px solid var(--border);
         }
         .nav-link {
-            text-decoration: none; color: var(--text-muted);
+            text-decoration: none; color: rgba(255, 255, 255, 0.72);
             font-size: 0.72rem; font-weight: 700;
             text-transform: uppercase; letter-spacing: 0.12em;
             padding: 6px 14px; border-radius: 100px;
             transition: color 0.3s, background 0.3s;
         }
-        .nav-link:hover { color: var(--text); }
+        .nav-link:hover { color: #fff; }
         .nav-link.active { color: var(--bg); background: var(--grad); }
 
         .close-btn {
@@ -352,12 +352,17 @@
 
         {% for project in projects %}
         <div class="reel-slide" id="reel-{{ project.id }}" data-project-id="{{ project.id }}" data-url="{{ project.url }}" data-index="{{ forloop.counter0 }}">
-            <div class="ambient-glow" id="glow-{{ project.id }}"></div>
+            <div class="ambient-glow" id="glow-{{ project.id }}"{% if project.r2_video.poster %} style="background-image:url('{{ project.r2_video.poster }}')"{% endif %}></div>
             <div class="ambient-solid"></div>
 
             <div class="video-wrapper">
+                {% if project.r2_video or project.r2_paused %}
+                {# No #player-<id> here, so the script below leaves this slide to static/js/sf_player.js. #}
+                <div class="video-content">{% include "portfolios/common/r2_player.html" with mode="reel" %}</div>
+                {% else %}
                 <div class="loading-shimmer"></div>
                 <div id="player-{{ project.id }}" class="video-content"></div>
+                {% endif %}
             </div>
 
             <!-- Info Overlay -->
@@ -378,7 +383,7 @@
 
             <!-- Action Buttons -->
             <div class="reel-actions">
-                {% if project.url %}
+                {% if project.url and not project.r2_video %}
                 <a href="{{ project.url }}" target="_blank" rel="noopener" class="action-btn" title="Open on source">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/></svg>
                 </a>

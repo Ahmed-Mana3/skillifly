@@ -306,6 +306,7 @@
     <main>
         <div class="player-container">
             <div class="video-player">
+                {% if project.r2_video or project.r2_paused %}{% include "portfolios/common/r2_player.html" with mode="film" %}{% else %}
                 <iframe 
                     id="mainPlayer"
                     src="" 
@@ -313,6 +314,7 @@
                     referrerpolicy="strict-origin-when-cross-origin"
                     allowfullscreen>
                 </iframe>
+                {% endif %}
             </div>
 
             <div class="info-section">
@@ -408,7 +410,9 @@
         const player = document.getElementById('mainPlayer');
         const origin = window.location.origin;
 
-        if (ytId) {
+        if (!player) {
+            // an uploaded video: static/js/sf_player.js plays it
+        } else if (ytId) {
             player.src = `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0&origin=${origin}`;
         } else if (ttId) {
             player.src = `https://www.tiktok.com/embed/v2/${ttId}`;

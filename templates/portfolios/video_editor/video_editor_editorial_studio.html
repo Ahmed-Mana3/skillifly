@@ -1365,7 +1365,7 @@
               <h3 class="project-title">{{ project.title }}</h3>
               <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
                 <span style="font-size:11px; text-transform:uppercase; letter-spacing:0.12em; color:var(--muted); font-weight:700;">
-                  {% if project.url %}View Case Study{% else %}Preview Edit{% endif %}
+                  {% if project.url or project.r2_video %}View Case Study{% else %}Preview Edit{% endif %}
                 </span>
                 <div style="color:var(--ember); transform: translateX(-4px); transition: transform 0.3s ease;" class="meta-arrow">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12h14M12 5l7 7-7 7"/></svg>

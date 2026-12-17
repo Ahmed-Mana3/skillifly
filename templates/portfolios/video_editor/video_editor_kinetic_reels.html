@@ -134,6 +134,7 @@
         .close-btn:hover { background: var(--accent); border-color: var(--accent); color: var(--sf-accent-ink, #FFFFFF); transform: rotate(90deg); }
         .close-btn svg { width: 15px; height: 15px; }
 
+        @media (max-width: 768px) { .video-content .sfp .sfp__sound { bottom: calc(48px + env(safe-area-inset-bottom, 0px)); } }
         .slide-counter { position: fixed; bottom: calc(20px + var(--safe-bot)); right: 20px; z-index: 90; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.18em; color: var(--dim); font-variant-numeric: tabular-nums; }
 
         /* Swipe hint, fades after a few seconds */
@@ -220,11 +221,16 @@
             <div class="ambient-solid"></div>
 
             <div class="video-wrapper">
+                {% if project.r2_video or project.r2_paused %}
+                {# No #player-<id> here, so the script below leaves this slide to static/js/sf_player.js. #}
+                <div class="video-content">{% include "portfolios/common/r2_player.html" with mode="reel" %}</div>
+                {% else %}
                 <div class="loading-shimmer" id="shimmer-{{ project.id }}">
                     <div class="shimmer-ring"></div>
                     <span class="shimmer-label">Loading reel</span>
                 </div>
                 <div id="player-{{ project.id }}" class="video-content"></div>
+                {% endif %}
                 <div class="frame-corner tl"></div><div class="frame-corner tr"></div><div class="frame-corner bl"></div><div class="frame-corner br"></div>
             </div>
 
@@ -243,7 +249,7 @@
                 <button type="button" class="action-btn share-btn" data-share="{{ project.title }}" data-hash="#reel-{{ project.id }}" title="Copy link to this reel" aria-label="Copy link">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 00-7.07 0l-3 3a5 5 0 007.07 7.07l1.5-1.5"/></svg>
                 </button>
-                {% if project.url %}
+                {% if project.url and not project.r2_video %}
                 <a href="{{ project.url }}" target="_blank" rel="noopener" class="action-btn" title="Open original" aria-label="Open original">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" /></svg>
                 </a>

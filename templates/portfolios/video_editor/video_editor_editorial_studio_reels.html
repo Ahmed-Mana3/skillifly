@@ -84,7 +84,11 @@
             z-index: 2;
             box-shadow: 0 0 100px rgba(0,0,0,0.8);
         }
-        @media (max-width: 768px) { .video-wrapper { max-width: 100%; box-shadow: none; } }
+        .video-content .sfp .sfp__sound { bottom: 58px; } /* above the timecode */
+        @media (max-width: 768px) {
+            .video-wrapper { max-width: 100%; box-shadow: none; }
+            .video-content .sfp .sfp__sound { top: calc(76px + env(safe-area-inset-top, 0px)); bottom: auto; } /* the nav sits at the bottom */
+        }
 
         .video-content {
             width: 100%; height: 100%;
@@ -261,14 +265,19 @@
     <div class="reels-container" id="reelsContainer">
         {% for project in projects %}
         <div class="reel-slide" id="reel-{{ project.id }}" data-project-id="{{ project.id }}" data-url="{{ project.url }}" data-index="{{ forloop.counter0 }}">
-            <div class="ambient-glow" id="glow-{{ project.id }}"></div>
+            <div class="ambient-glow" id="glow-{{ project.id }}"{% if project.r2_video.poster %} style="background-image:url('{{ project.r2_video.poster }}')"{% endif %}></div>
             
             <div class="video-wrapper">
                 <div class="monitor-ui">
                     <div class="monitor-rec">REC</div>
                     <div class="monitor-tc">00:00:{{ forloop.counter }}:24</div>
                 </div>
+                {% if project.r2_video or project.r2_paused %}
+                {# No #player-<id> here, so the script below leaves this slide to static/js/sf_player.js. #}
+                <div class="video-content">{% include "portfolios/common/r2_player.html" with mode="reel" %}</div>
+                {% else %}
                 <div id="player-{{ project.id }}" class="video-content"></div>
+                {% endif %}
             </div>
 
             <div class="reel-info">
@@ -281,7 +290,7 @@
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
                 </a>
                 {% endif %}
-                {% if project.url %}
+                {% if project.url and not project.r2_video %}
                 <a href="{{ project.url }}" target="_blank" class="action-btn" title="Source">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/></svg>
                 </a>

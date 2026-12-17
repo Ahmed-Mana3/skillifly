@@ -1,5 +1,5 @@
 /* Skillifly video player (static/js/sf_player.js). Themes set --sfp-accent. */
-.sfp { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; color: #fff; font-family: inherit; direction: ltr; user-select: none; -webkit-user-select: none; --sfp-accent: var(--accent-1, var(--accent, #ff3366)); }
+.sfp { container-type: inline-size; position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; color: #fff; font-family: inherit; direction: ltr; user-select: none; -webkit-user-select: none; --sfp-accent: var(--accent-1, var(--accent, #ff3366)); }
 .sfp video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; background: transparent; }
 .sfp button { appearance: none; border: 0; padding: 0; margin: 0; background: none; color: inherit; font: inherit; cursor: pointer; display: grid; place-items: center; }
 .sfp button:focus-visible, .sfp input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -36,7 +36,7 @@
 .sfp__seek { width: 100%; }
 .sfp__vol { width: 84px; }
 .sfp:fullscreen { width: 100vw; height: 100vh; }
-@media (max-width: 640px) { .sfp__vol, .sfp .sfp__rate { display: none; } .sfp .sfp__big { width: 64px; height: 64px; } }
+@container (max-width: 520px) { .sfp__vol, .sfp .sfp__rate { display: none; } .sfp .sfp__big { width: 64px; height: 64px; } }
 @media (hover: none) { .sfp__vol { display: none; } }
 
 /* Reels */

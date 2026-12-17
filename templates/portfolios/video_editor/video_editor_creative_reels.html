@@ -804,6 +804,11 @@
             .top-nav {
                 max-width: calc(100vw - 72px);
             }
+
+            /* Keep the uploaded-video sound button clear of the slide counter. */
+            .video-content .sfp .sfp__sound {
+                bottom: calc(48px + var(--safe-bot));
+            }
         }
 
         @media (min-width: 769px) {
@@ -869,15 +874,20 @@
         {% for project in projects %}
         <div class="reel-slide" id="reel-{{ project.id }}" data-project-id="{{ project.id }}" data-url="{{ project.url }}"
             data-index="{{ forloop.counter0 }}">
-            <div class="ambient-glow" id="glow-{{ project.id }}"></div>
+            <div class="ambient-glow" id="glow-{{ project.id }}"{% if project.r2_video.poster %} style="background-image:url('{{ project.r2_video.poster }}')"{% endif %}></div>
             <div class="ambient-solid"></div>
 
             <div class="video-wrapper">
+                {% if project.r2_video or project.r2_paused %}
+                {# No #player-<id> here, so the script below leaves this slide to static/js/sf_player.js. #}
+                <div class="video-content">{% include "portfolios/common/r2_player.html" with mode="reel" %}</div>
+                {% else %}
                 <div class="loading-shimmer" id="shimmer-{{ project.id }}">
                     <div class="shimmer-ring"></div>
                     <span class="shimmer-label">Loading</span>
                 </div>
                 <div id="player-{{ project.id }}" class="video-content"></div>
+                {% endif %}
             </div>
 
             <!-- Info Overlay (sits above drive controls thanks to bottom offset) -->
@@ -907,7 +917,7 @@
 
             <!-- Action Buttons -->
             <div class="reel-actions">
-                {% if project.url %}
+                {% if project.url and not project.r2_video %}
                 <a href="{{ project.url }}" target="_blank" class="action-btn" title="Open original">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" />

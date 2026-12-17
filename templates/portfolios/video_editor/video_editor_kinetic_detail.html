@@ -148,7 +148,9 @@
         <div>
             <div class="stage">
                 <div class="player-box">
+                    {% if project.r2_video or project.r2_paused %}{% include "portfolios/common/r2_player.html" with mode="film" %}{% else %}
                     <iframe id="mainPlayer" src="" allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen title="{{ project.title }}"></iframe>
+                    {% endif %}
                 </div>
             </div>
 
@@ -251,7 +253,9 @@
         function vimeoIdOf(url) { const m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/); return m ? m[1] : null; }
 
         const yt = ytIdOf(videoUrl), tt = ttIdOf(videoUrl), ig = igIdOf(videoUrl), dr = driveIdOf(videoUrl), vm = vimeoIdOf(videoUrl);
-        if (yt) {
+        if (!player) {
+            // an uploaded video: static/js/sf_player.js plays it
+        } else if (yt) {
             player.src = 'https://www.youtube.com/embed/' + yt + '?autoplay=1&rel=0&modestbranding=1&origin=' + window.location.origin;
         } else if (vm) {
             player.src = 'https://player.vimeo.com/video/' + vm + '?autoplay=1';
