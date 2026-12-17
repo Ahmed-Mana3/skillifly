@@ -102,6 +102,12 @@ set and deployed. `KASHIER_*` is not used by the code. The paragraph below is th
 - Google sign-in on the `vercel.app` address needs that address added as an authorised redirect URI
   in the Google Cloud console.
 
+**Uploaded videos (added 2026-12-17).** Third bucket, `skillifly-videos` (Western Europe, no public address). CORS
+allows `PUT` from `https://skillifly.cloud` and `http://lvh.me:8000` and exposes `ETag`; any other address the upload
+page is opened on must be added there. To switch uploads on: give the R2 token Object Read & Write on this
+bucket too, then set `R2_VIDEO_BUCKET=skillifly-videos` and `CRON_SECRET` on Vercel and deploy (runs migration
+`core.0093`).
+
 ---
 
 Written 2026-11-25 (VPS switch plan, not carried out):

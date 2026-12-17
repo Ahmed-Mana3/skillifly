@@ -25,21 +25,33 @@ class CustomUser(AbstractUser):
         return bool(payment and payment.is_active)
 
     @property
+    def annual_plan_ends_at(self):
+        """When the latest paid annual plan ends (or ended); None if there never was one."""
+        payments = UserPayment.objects.filter(
+            user=self, status='paid', subscription__days__gte=365
+        ).select_related('subscription')
+        return max((p.expiration_date for p in payments), default=None)
+
+    @property
+    def has_active_annual_plan(self):
+        """Video uploads (and playing them on the portfolio) come with the annual plan only."""
+        from django.utils import timezone
+        ends_at = self.annual_plan_ends_at
+        return bool(ends_at and ends_at > timezone.now())
+
+    @property
     def storage_quota_bytes(self):
-        """Total video storage allowance: plan tier + purchased add-ons.
+        """Total video storage allowance: the annual plan's space + purchased add-ons.
 
         This is the single seam for the storage add-on. A checkout flow only
         has to add to ``Profile.storage_addon_bytes``; every quota check in
         the app reads this property, so nothing else needs to change.
         """
         from django.conf import settings
-        base = (
-            settings.VIDEO_STORAGE_PRO_BYTES
-            if self.has_active_subscription
-            else settings.VIDEO_STORAGE_FREE_BYTES
-        )
+        if not self.has_active_annual_plan:
+            return 0
         addon = getattr(getattr(self, 'profile', None), 'storage_addon_bytes', 0) or 0
-        return base + addon
+        return settings.VIDEO_STORAGE_ANNUAL_BYTES + addon
 
     @property
     def storage_used_bytes(self):
@@ -375,18 +387,22 @@ class Project(models.Model):
     @property
     def uploaded_video(self):
         """The ready Cloudflare Stream upload attached to this project, if any."""
-        video = self.videos.filter(status='ready').order_by('-updated_at').first()
+        video = self.videos.filter(status='ready', storage='stream').order_by('-updated_at').first()
         return video
 
 
-# 8b. Uploaded videos (hosted + transcoded by Cloudflare Stream)
+# 8b. Uploaded videos
 class Video(models.Model):
-    """A video uploaded straight to Cloudflare Stream via the tus protocol.
+    """A video file the user uploaded. The bytes never pass through Django.
 
-    The browser uploads the bytes directly to Cloudflare using a one-time URL
-    that :mod:`core.cloudflare_stream` requests server-side, so neither the
-    file nor the Cloudflare API token ever passes through Django.
+    ``storage='r2'`` (every new upload): a 1080p MP4 in the private R2 bucket, see
+    :mod:`core.r2_video`. The browser compresses it, uploads it in parts with signed
+    links, and visitors stream it with signed links (:mod:`core.video_access`).
+
+    ``storage='stream'``: the earlier Cloudflare Stream uploads (:mod:`core.cloudflare_stream`).
     """
+
+    STORAGE_CHOICES = [('stream', 'Cloudflare Stream'), ('r2', 'Cloudflare R2')]
 
     STATUS_CHOICES = [
         ('pending', 'Pending Upload'),
@@ -399,7 +415,13 @@ class Video(models.Model):
     project = models.ForeignKey(
         Project, on_delete=models.SET_NULL, null=True, blank=True, related_name='videos'
     )
-    cloudflare_uid = models.CharField(max_length=64, unique=True, db_index=True)
+    cloudflare_uid = models.CharField(max_length=64, unique=True, db_index=True)  # 'r2-<hex>' for R2 uploads
+    storage = models.CharField(max_length=10, choices=STORAGE_CHOICES, default='stream')
+    r2_key = models.CharField(max_length=200, blank=True, default='')
+    r2_upload_id = models.TextField(blank=True, default='')  # multipart upload in progress; cleared when done
+    poster = models.ImageField(upload_to='video_posters/', blank=True, null=True)
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     title = models.CharField(max_length=255, blank=True)
     duration_seconds = models.FloatField(null=True, blank=True)

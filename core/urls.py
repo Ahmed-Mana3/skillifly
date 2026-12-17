@@ -93,6 +93,10 @@ urlpatterns = [
     path('videos/create-upload/', views.create_video_upload, name='create_video_upload'),
     path('videos/<int:video_id>/status/', views.video_status, name='video_status'),
     path('videos/<int:video_id>/cancel/', views.cancel_video_upload, name='cancel_video_upload'),
+    path('videos/<int:video_id>/finish/', views.finish_video_upload, name='finish_video_upload'),
+    path('videos/<int:video_id>/attach/', views.attach_video, name='attach_video'),
+    path('videos/<int:video_id>/delete/', views.delete_video, name='delete_video'),
+    path('tasks/video-cleanup/', views.video_cleanup_task, name='video_cleanup_task'),
     path('videos/webhooks/cloudflare-stream/', views.cloudflare_stream_webhook, name='cloudflare_stream_webhook'),
 
     path('logout/', views.logout_view, name='logout'),

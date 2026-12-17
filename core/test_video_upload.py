@@ -1,9 +1,6 @@
-"""Tests for direct-to-Cloudflare video uploads (tus + webhook).
+"""Tests for the earlier Cloudflare Stream uploads (webhook, status, cleanup) and the upload page routes.
 
-Covers the security-critical guarantees: the quota check runs before
-Cloudflare is contacted, every read is scoped to the owning user, the webhook
-rejects unsigned requests, and no video bytes or API token ever reach the
-browser.
+New uploads go to R2: see core/test_r2_video.py.
 """
 import hashlib
 import hmac
@@ -54,210 +51,6 @@ def sign(body, secret, timestamp=None):
     source = f'{ts}.'.encode() + body
     digest = hmac.new(secret.encode(), source, hashlib.sha256).hexdigest()
     return f'time={ts},sig1={digest}'
-
-
-class VideoQuotaTests(TestCase):
-    """Storage allowance = plan tier + purchased add-on; usage comes from rows."""
-
-    def setUp(self):
-        self.user = User.objects.create_user(
-            username='quota_editor', email='quota@example.com', password='pw12345!'
-        )
-        Profile.objects.get_or_create(user=self.user)
-
-    @override_settings(VIDEO_STORAGE_FREE_BYTES=100 * MB, VIDEO_STORAGE_PRO_BYTES=200 * MB)
-    def test_free_tier_allowance(self):
-        self.assertEqual(self.user.storage_quota_bytes, 100 * MB)
-
-    @override_settings(VIDEO_STORAGE_FREE_BYTES=100 * MB, VIDEO_STORAGE_PRO_BYTES=200 * MB)
-    def test_storage_addon_adds_to_allowance(self):
-        profile = self.user.profile
-        profile.storage_addon_bytes = 50 * MB
-        profile.save()
-        self.assertEqual(self.user.storage_quota_bytes, 150 * MB)
-        # A file that only fits once the add-on is purchased is now allowed.
-        self.assertTrue(self.user.has_storage_room_for(120 * MB))
-
-    @override_settings(VIDEO_STORAGE_FREE_BYTES=100 * MB, VIDEO_STORAGE_PRO_BYTES=200 * MB)
-    def test_used_bytes_reflects_live_uploads_only(self):
-        Video.objects.create(user=self.user, cloudflare_uid='a', status='ready', size_bytes=30 * MB)
-        Video.objects.create(user=self.user, cloudflare_uid='b', status='processing', size_bytes=20 * MB)
-        Video.objects.create(user=self.user, cloudflare_uid='c', status='error', size_bytes=90 * MB)
-        # The failed upload must not keep consuming space.
-        self.assertEqual(self.user.storage_used_bytes, 50 * MB)
-        self.assertEqual(self.user.storage_free_bytes, 50 * MB)
-
-    def test_has_storage_room_for_rejects_bad_sizes(self):
-        self.assertFalse(self.user.has_storage_room_for(0))
-        self.assertFalse(self.user.has_storage_room_for(-1))
-        self.assertFalse(self.user.has_storage_room_for(None))
-        self.assertFalse(self.user.has_storage_room_for('not-a-number'))
-
-    def test_free_bytes_never_goes_negative(self):
-        Video.objects.create(user=self.user, cloudflare_uid='big', status='ready', size_bytes=999 * GB)
-        self.assertEqual(self.user.storage_free_bytes, 0)
-        self.assertFalse(self.user.has_storage_room_for(1))
-
-
-@override_settings(
-    CLOUDFLARE_ACCOUNT_ID='acct123',
-    CLOUDFLARE_STREAM_API_TOKEN='server-side-token',
-    CLOUDFLARE_STREAM_CUSTOMER_SUBDOMAIN='customer-test.cloudflarestream.com',
-)
-class CreateVideoUploadTests(TestCase):
-    """The create-upload endpoint: quota first, then Cloudflare, then a row."""
-
-    def setUp(self):
-        self.user = User.objects.create_user(
-            username='uploader', email='uploader@example.com', password='pw12345!'
-        )
-        Profile.objects.get_or_create(user=self.user)
-        self.post_url = reverse('create_video_upload')
-
-    def _post(self, body, **extra):
-        return self.client.post(
-            self.post_url, data=json.dumps(body), content_type='application/json', **extra
-        )
-
-    def test_requires_login(self):
-        response = self._post({'filename': 'a.mp4', 'filesize': 10 * MB})
-        self.assertEqual(response.status_code, 302)
-
-    def _mock_cloudflare(self):
-        return patch(
-            'core.cloudflare_stream.requests.post',
-            return_value=type('R', (), {
-                'status_code': 201,
-                'headers': {
-                    'Location': 'https://upload.videodelivery.net/tus/abc123',
-                    'stream-media-id': 'uid-abc123',
-                },
-            })(),
-        )
-
-    @override_settings(VIDEO_STORAGE_FREE_BYTES=10 * MB, VIDEO_STORAGE_PRO_BYTES=10 * MB)
-    def test_quota_is_checked_before_cloudflare_is_called(self):
-        self.client.force_login(self.user)
-        with self._mock_cloudflare() as mocked:
-            response = self._post({'filename': 'huge.mp4', 'filesize': 50 * MB})
-        self.assertEqual(response.status_code, 402)
-        self.assertEqual(response.json()['code'], 'quota_exceeded')
-        # The critical assertion: Cloudflare was never contacted.
-        mocked.assert_not_called()
-        self.assertEqual(Video.objects.count(), 0)
-
-    def test_rejects_invalid_size(self):
-        self.client.force_login(self.user)
-        for size in (0, -1, None, 'abc'):
-            response = self._post({'filename': 'a.mp4', 'filesize': size})
-            self.assertEqual(response.status_code, 400, f'size={size!r}')
-        self.assertEqual(Video.objects.count(), 0)
-
-    @override_settings(VIDEO_MAX_UPLOAD_BYTES=5 * MB)
-    def test_rejects_oversized_file(self):
-        self.client.force_login(self.user)
-        with self._mock_cloudflare() as mocked:
-            response = self._post({'filename': 'a.mp4', 'filesize': 50 * MB})
-        self.assertEqual(response.status_code, 400)
-        mocked.assert_not_called()
-
-    @override_settings(VIDEO_STORAGE_FREE_BYTES=100 * MB)
-    @patch('core.cloudflare_stream.requests.post')
-    def test_creates_pending_video_and_returns_one_time_url(self, mocked):
-        mocked.return_value = type('R', (), {
-            'status_code': 201,
-            'headers': {
-                'Location': 'https://upload.videodelivery.net/tus/xyz',
-                'stream-media-id': 'uid-xyz',
-            },
-        })()
-        self.client.force_login(self.user)
-        response = self._post({'filename': 'reel.mp4', 'filesize': 10 * MB})
-
-        self.assertEqual(response.status_code, 200)
-        body = response.json()
-        self.assertEqual(body['uploadURL'], 'https://upload.videodelivery.net/tus/xyz')
-
-        video = Video.objects.get(pk=body['videoId'])
-        self.assertEqual(video.cloudflare_uid, 'uid-xyz')
-        self.assertEqual(video.status, 'pending')
-        self.assertEqual(video.title, 'reel.mp4')
-        self.assertEqual(video.size_bytes, 10 * MB)
-        self.assertEqual(video.user, self.user)
-
-    @patch('core.cloudflare_stream.requests.post')
-    def test_sends_tus_headers_and_never_leaks_the_token(self, mocked):
-        mocked.return_value = type('R', (), {
-            'status_code': 201,
-            'headers': {'Location': 'https://u/1', 'stream-media-id': 'uid-1'},
-        })()
-        self.client.force_login(self.user)
-        self._post({'filename': 'clip.mov', 'filesize': 10 * MB})
-
-        sent_headers = mocked.call_args.kwargs['headers']
-        self.assertEqual(sent_headers['Tus-Resumable'], '1.0.0')
-        self.assertEqual(sent_headers['Upload-Length'], str(10 * MB))
-        self.assertEqual(sent_headers['Upload-Creator'], str(self.user.id))
-        self.assertIn('name ', sent_headers['Upload-Metadata'])
-        # The token goes out in the Authorization header and nowhere else.
-        self.assertIn('server-side-token', sent_headers['Authorization'])
-
-    @patch('core.cloudflare_stream.requests.post')
-    def test_token_never_appears_in_the_response(self, mocked):
-        mocked.return_value = type('R', (), {
-            'status_code': 201,
-            'headers': {'Location': 'https://u/1', 'stream-media-id': 'uid-1'},
-        })()
-        self.client.force_login(self.user)
-        response = self._post({'filename': 'a.mp4', 'filesize': 10 * MB})
-        self.assertNotIn('server-side-token', response.content.decode())
-
-    @override_settings(VIDEO_STORAGE_FREE_BYTES=100 * MB)
-    @patch('core.cloudflare_stream.requests.post')
-    def test_cannot_attach_to_another_users_project(self, mocked):
-        mocked.return_value = type('R', (), {
-            'status_code': 201,
-            'headers': {'Location': 'https://u/1', 'stream-media-id': 'uid-1'},
-        })()
-        other = User.objects.create_user(
-            username='intruder', email='intruder@example.com', password='pw12345!'
-        )
-        victim_project = Project.objects.create(user=other, title='Not yours')
-
-        self.client.force_login(self.user)
-        response = self._post({
-            'filename': 'a.mp4', 'filesize': 10 * MB, 'project_id': victim_project.id,
-        })
-        self.assertEqual(response.status_code, 400)
-        self.assertFalse(Video.objects.filter(project=victim_project).exists())
-        # Rejected before Cloudflare was asked to create anything.
-        mocked.assert_not_called()
-
-    @override_settings(VIDEO_STORAGE_FREE_BYTES=100 * MB)
-    @patch('core.cloudflare_stream.requests.post')
-    def test_cloudflare_failure_returns_502_without_creating_a_row(self, mocked):
-        mocked.return_value = type('R', (), {'status_code': 400, 'headers': {}, 'text': 'no'})()
-        self.client.force_login(self.user)
-        response = self._post({'filename': 'a.mp4', 'filesize': 10 * MB})
-        self.assertEqual(response.status_code, 502)
-        self.assertEqual(Video.objects.count(), 0)
-
-    @override_settings(VIDEO_STORAGE_FREE_BYTES=100 * MB)
-    @patch('core.cloudflare_stream.requests.post')
-    def test_missing_location_header_returns_502(self, mocked):
-        mocked.return_value = type('R', (), {
-            'status_code': 201, 'headers': {'stream-media-id': 'uid-1'}, 'text': 'ok',
-        })()
-        self.client.force_login(self.user)
-        self.assertEqual(
-            self._post({'filename': 'a.mp4', 'filesize': 10 * MB}).status_code, 502
-        )
-
-    @override_settings(VIDEO_STORAGE_FREE_BYTES=100 * MB)
-    @patch('core.cloudflare_stream.requests.post')
-    def test_rejects_non_post(self, mocked):
-        self.client.force_login(self.user)
-        self.assertEqual(self.client.get(self.post_url).status_code, 405)
 
 
 @override_settings(
@@ -545,26 +338,6 @@ class UploadPageTests(TestCase):
     def test_requires_login(self):
         self.assertEqual(self.client.get(reverse('upload_video')).status_code, 302)
 
-    def test_renders(self):
-        self.client.force_login(self.user)
-        response = self.client.get(reverse('upload_video'))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'data-vu')
-        self.assertContains(response, 'tus-js-client')
-        # The one-time upload URL is fetched from our endpoint, not handed to
-        # the browser pre-signed, and the API token is never in the markup.
-        self.assertContains(response, reverse('create_video_upload'))
-        self.assertNotContains(response, 'server-side-token')
-
-    @override_settings(CLOUDFLARE_STREAM_API_TOKEN='')
-    def test_shows_a_graceful_notice_when_the_provider_is_unconfigured(self):
-        # Better a clear message than a dropzone that cannot possibly work.
-        self.client.force_login(self.user)
-        response = self.client.get(reverse('upload_video'))
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, 'tus-js-client')
-        self.assertContains(response, 'not available right now')
-
     def test_arabic_page_renders(self):
         self.client.force_login(self.user)
         response = self.client.get(reverse('arabic_upload_video'))
@@ -627,7 +400,6 @@ class CancelVideoUploadTests(TestCase):
         )
         self.url = reverse('cancel_video_upload', args=[self.video.id])
 
-    @override_settings(VIDEO_STORAGE_FREE_BYTES=100 * MB, VIDEO_STORAGE_PRO_BYTES=100 * MB)
     @patch('core.cloudflare_stream.requests.delete')
     def test_cancel_deletes_the_row_and_the_cloudflare_video(self, mocked):
         mocked.return_value = type('R', (), {'status_code': 200})()

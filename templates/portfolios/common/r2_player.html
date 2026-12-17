@@ -1,0 +1,18 @@
+{% load static %}{% comment %}
+Player for a video the user uploaded (project.r2_video, set by core.video_access.attach_uploads).
+
+  {% if project.r2_video or project.r2_paused %}{% include "portfolios/common/r2_player.html" with mode="reel" %}{% endif %}
+
+mode: "reel" (full-screen vertical feed, inside an element with data-project-id) or "film" (controls bar).
+To support another theme: include this on its reels page, make the page's own player skip slides that
+have data-r2, and add the theme to core.video_access.THEMES_WITH_PLAYER.
+{% endcomment %}
+{% if project.r2_video %}
+<link rel="stylesheet" href="{% static 'css/sf_player.css' %}?v=1">
+<script src="{% static 'js/sf_player.js' %}?v=1" defer></script>
+<div class="sfp" data-sfp="{{ mode }}" data-src="{{ project.r2_video.src }}" data-poster="{{ project.r2_video.poster }}"
+     data-w="{{ project.r2_video.width|stringformat:'d' }}" data-h="{{ project.r2_video.height|stringformat:'d' }}" data-title="{{ project.title }}"></div>
+{% elif project.r2_paused %}
+<link rel="stylesheet" href="{% static 'css/sf_player.css' %}?v=1">
+<div class="sfp__paused">{% if request.user == project.user %}This video is paused because your annual plan has ended.<br>Renew from your dashboard to bring it back.{% else %}This video is not available right now.{% endif %}</div>
+{% endif %}

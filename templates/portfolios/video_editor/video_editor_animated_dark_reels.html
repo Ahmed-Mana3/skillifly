@@ -341,11 +341,15 @@
 
     <div class="reels-container" id="reelsContainer">
         {% for project in projects %}
-        <div class="reel-slide" id="reel-{{ project.id }}" data-project-id="{{ project.id }}" data-url="{{ project.url }}">
-            <div class="ambient-glow" id="glow-{{ project.id }}"></div>
+        <div class="reel-slide" id="reel-{{ project.id }}" data-project-id="{{ project.id }}" data-url="{{ project.url|default_if_none:'' }}"{% if project.r2_video or project.r2_paused %} data-r2{% endif %}>
+            <div class="ambient-glow" id="glow-{{ project.id }}"{% if project.r2_video.poster %} style="background-image:url('{{ project.r2_video.poster }}')"{% endif %}></div>
             <div class="video-wrapper">
+                {% if project.r2_video or project.r2_paused %}
+                <div class="video-content">{% include "portfolios/common/r2_player.html" with mode="reel" %}</div>
+                {% else %}
                 <div class="loading-shimmer"></div>
                 <div id="player-{{ project.id }}" class="video-content"></div>
+                {% endif %}
             </div>
 
             <div class="reel-overlay">
@@ -363,6 +367,7 @@
                 {% endif %}
             </div>
 
+            {% if project.url and not project.r2_video %}
             <div class="reel-actions">
                 <div class="action-btn" title="View Source">
                     <a href="{{ project.url }}" target="_blank" style="color: inherit; display:flex; align-items:center; justify-content:center;">
@@ -370,6 +375,7 @@
                     </a>
                 </div>
             </div>
+            {% endif %}
         </div>
         {% empty %}
         <div class="reel-slide">
@@ -481,7 +487,7 @@
             entries.forEach(entry => {
                 const id = entry.target.dataset.projectId;
                 const url = entry.target.dataset.url;
-                if (!id) return;
+                if (!id || 'r2' in entry.target.dataset) return; // uploaded videos: static/js/sf_player.js
                 
                 const playerContainer = document.getElementById(`player-${id}`);
                 const shimmer = entry.target.querySelector('.loading-shimmer');

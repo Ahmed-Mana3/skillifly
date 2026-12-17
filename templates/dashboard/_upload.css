@@ -71,9 +71,6 @@ Prefix `vu-` to keep it clear of the shared design system.
 .vu-alert--ok    { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
 .vu-alert[hidden] { display: none; }
 
-/* --- Ready state --------------------------------------------------------- */
-.vu-ready__head { display: flex; align-items: center; gap: 3rem; flex-wrap: wrap; margin-bottom: 18px; }
-
 /* --- Video list ---------------------------------------------------------- */
 .vu-list { display: flex; flex-direction: column; }
 .vu-item { display: flex; align-items: center; gap: 14px; padding: 14px 22px; }
@@ -94,3 +91,17 @@ Prefix `vu-` to keep it clear of the shared design system.
 }
 .vu-select:hover { border-color: rgba(124, 58, 237, .4); }
 .vu-select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(109, 40, 217, .12); }
+
+/* --- Headings, result player, list actions -------------------------------- */
+.vu-display { font-family: 'Syne', sans-serif; }
+.vu-player video { display: block; width: 100%; max-height: 70vh; background: #0f172a; border-radius: 16px; }
+.vu-item { flex-wrap: wrap; }
+.vu-item__body { flex-basis: 180px; }
+.vu-item__select { width: auto; max-width: 210px; padding: 7px 10px; font-size: 12.5px; }
+.vu-delete { font-size: 12.5px; font-weight: 700; color: #be123c; padding: 7px 10px; border-radius: 10px; background: transparent; border: 1px solid transparent; cursor: pointer; }
+.vu-delete:hover { background: #fff1f2; }
+.vu-delete.is-asking { background: #be123c; color: #fff; }
+.vu-delete:disabled { opacity: .55; cursor: default; }
+[data-vu-state][hidden] { display: none; }
+[dir="rtl"] .vu-item__meta { justify-content: flex-end; }
+[dir="rtl"] .vu-item__name, [dir="rtl"] .vu-file__name { text-align: right; }

@@ -233,6 +233,7 @@
     <main>
         <div class="player-container">
             <div class="video-player">
+                {% if project.r2_video or project.r2_paused %}{% include "portfolios/common/r2_player.html" with mode="film" %}{% else %}
                 <iframe 
                     id="mainPlayer"
                     src="" 
@@ -240,6 +241,7 @@
                     referrerpolicy="strict-origin-when-cross-origin"
                     allowfullscreen>
                 </iframe>
+                {% endif %}
             </div>
 
             <div class="info-section">
@@ -262,9 +264,11 @@
                     {% endif %}
                 </div>
 
+                {% if project.details %}
                 <div class="project-desc">
                     {{ project.details }}
                 </div>
+                {% endif %}
             </div>
         </div>
 
@@ -275,6 +279,8 @@
                 <div class="related-thumb">
                     {% if other.image %}
                     <img src="{% url 'image_thumb' other.image.name 800 %}" alt="{{ other.title }}" loading="lazy" decoding="async" width="800" height="450">
+                    {% elif other.r2_video.poster %}
+                    <img src="{{ other.r2_video.poster }}" alt="{{ other.title }}" loading="lazy" decoding="async">
                     {% else %}
                     <img src="https://img.youtube.com/vi/{{ other.url|slice:'-11:' }}/mqdefault.jpg" alt="{{ other.title }}">
                     {% endif %}
@@ -288,6 +294,7 @@
         </aside>
     </main>
 
+    {% if not project.r2_video and not project.r2_paused %}
     <script>
         /* skillifly:cloudflare-player: videos uploaded straight to Cloudflare Stream */
         function getCloudflareSrc(url) {
@@ -343,6 +350,7 @@
             document.querySelector('.video-player').innerHTML = `<div style="display:flex; align-items:center; justify-content:center; height:100%;"><a href="${videoUrl}" target="_blank" class="nav-link" style="background:var(--accent); color:#000; padding:15px 30px; border-radius:12px; font-weight:700; text-decoration:none;">View Video on Source</a></div>`;
         }
     </script>
+    {% endif %}
 
 </body>
 </html>

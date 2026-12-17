@@ -495,11 +495,19 @@ VIDEO_MAX_UPLOAD_BYTES = int(os.environ.get("VIDEO_MAX_UPLOAD_BYTES", str(2 * 10
 # Longest clip Cloudflare will keep for an upload, in seconds.
 VIDEO_MAX_DURATION_SECONDS = int(os.environ.get("VIDEO_MAX_DURATION_SECONDS", "3600"))
 
-# Storage allowance in bytes, keyed off the existing UserPayment.is_active
-# entitlement. Users can buy more via the storage add-on, which writes
-# Profile.storage_addon_bytes. See CustomUser.storage_quota_bytes.
-VIDEO_STORAGE_FREE_BYTES = int(os.environ.get("VIDEO_STORAGE_FREE_BYTES", str(256 * 1024 * 1024)))
-VIDEO_STORAGE_PRO_BYTES = int(os.environ.get("VIDEO_STORAGE_PRO_BYTES", str(5 * 1024 * 1024 * 1024)))
+# New uploads go to this private R2 bucket (core/r2_video.py). The browser PUTs the file with
+# signed links and visitors stream it with signed links, so the bucket is never public.
+# It uses the R2_* keys above; empty = uploads are off.
+R2_VIDEO_BUCKET = os.environ.get("R2_VIDEO_BUCKET", "")
+R2_ENDPOINT_URL = os.environ.get("R2_ENDPOINT_URL", "") or f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+
+# Uploading is part of the annual plan only. Extra space (Profile.storage_addon_bytes) is added
+# on top while the plan runs. See CustomUser.storage_quota_bytes.
+VIDEO_STORAGE_ANNUAL_BYTES = int(os.environ.get("VIDEO_STORAGE_ANNUAL_BYTES", str(10 * 1024 * 1024 * 1024)))
+# Days a lapsed annual subscriber has to renew before their uploads are deleted.
+VIDEO_RETENTION_DAYS = int(os.environ.get("VIDEO_RETENTION_DAYS", "60"))
+# Vercel Cron sends this as "Authorization: Bearer ..." to the daily cleanup URL. Empty = the URL refuses everyone.
+CRON_SECRET = os.environ.get("CRON_SECRET", "")
 
 
 # ---------------------------------------------------------------------------

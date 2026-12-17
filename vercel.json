@@ -7,6 +7,7 @@
       "maxDuration": 60
     }
   },
+  "crons": [{ "path": "/tasks/video-cleanup/", "schedule": "0 3 * * *" }],
   "redirects": [
     {
       "source": "/:path(.*)",

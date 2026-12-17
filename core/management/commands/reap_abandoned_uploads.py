@@ -1,5 +1,6 @@
 """
-Release storage quota held by uploads that were never finished.
+Release storage quota held by Cloudflare Stream uploads that were never finished
+(R2 uploads: see clean_uploaded_videos).
 
 Creating an upload reserves space against the user's allowance. If the browser
 is closed mid-upload — or the user never returns to the page — the row stays
@@ -53,7 +54,7 @@ class Command(BaseCommand):
 
         cutoff = timezone.now() - timedelta(hours=hours)
         stale = Video.objects.filter(
-            status__in=REAPABLE, created_at__lt=cutoff
+            storage='stream', status__in=REAPABLE, created_at__lt=cutoff
         ).order_by('created_at')
 
         count = stale.count()

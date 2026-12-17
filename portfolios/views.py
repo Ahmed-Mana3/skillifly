@@ -27,6 +27,7 @@ from core.models import (
     ClientReview,
 )
 from core.theme_colors import resolve_background_palette
+from core.video_access import attach_uploads
 
 
 def _is_site_admin(user):
@@ -439,7 +440,7 @@ def preview_view(request, username):
 
     # Cinematic/video-editor themes need safe numeric highlights
     # Use cached querysets to avoid re-hitting the DB
-    projects_list = list(projects)
+    projects = projects_list = attach_uploads(projects, user, profile, show_paused=_can_view_private(request, user))
     project_count = len(projects_list)
     long_count = sum(1 for p in projects_list if p.video_type == 'long')
     reel_count = sum(1 for p in projects_list if p.video_type == 'reel')
@@ -585,6 +586,7 @@ def portfolio_reels(request, username):
             projects = Project.objects.filter(user=user, video_type='reel', category_id=category_id)
     else:
         projects = Project.objects.filter(user=user, video_type='reel')
+    projects = attach_uploads(projects, user, profile, show_paused=_can_view_private(request, user))
 
     personal_info = PersonalInfo.objects.filter(user=user).first()
     links = Link.objects.filter(user=user)
@@ -662,6 +664,7 @@ def portfolio_long_videos(request, username):
             projects = Project.objects.filter(user=user, video_type='long', category_id=category_id)
     else:
         projects = Project.objects.filter(user=user, video_type='long')
+    projects = attach_uploads(projects, user, profile, show_paused=_can_view_private(request, user))
 
     personal_info = PersonalInfo.objects.filter(user=user).first()
     links = Link.objects.filter(user=user)
@@ -740,6 +743,9 @@ def portfolio_video_detail(request, username, slug):
             other_videos = Project.objects.filter(user=user, video_type='long', category=project.category).exclude(id=project.id)
         else:
             other_videos = Project.objects.filter(user=user, video_type='long', category__isnull=True).exclude(id=project.id)
+
+    attach_uploads([project], user, profile, show_paused=True)
+    other_videos = attach_uploads(other_videos, user, profile, show_paused=_can_view_private(request, user))
 
     # Dynamic template selection
     category = profile.theme.category.name.lower().replace(" ", "_") if profile and profile.theme and profile.theme.category else "video_editor"

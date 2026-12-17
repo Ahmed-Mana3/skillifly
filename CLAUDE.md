@@ -70,6 +70,16 @@ templates plus `Theme`/`Category` DB rows. `/preview/<theme>` renders the auto-s
 paid and still within the plan's day window. `preview_view` automatically flips a profile to private when
 the latest payment has lapsed (the mock user is exempt). `SKILLIFLY_COUPON_CODE` bypasses payment.
 
+**Uploaded videos (R2, annual plan only):** `core/r2_video.py` (signed links, multipart upload, delete) and
+`core/video_access.py` (who may play, 60-day countdown after the annual plan ends, cleanup). The bucket
+(`R2_VIDEO_BUCKET`, empty = uploads off) is private: the browser PUTs parts with signed links and visitors stream with
+signed links, so nothing plays once we stop signing. R2 does not transcode: `static/js/video_prepare.js` makes a 1080p
+H.264 MP4 in the uploader's browser (WebCodecs, so it needs HTTPS; on `http://lvh.me` only web-ready MP4s work).
+Themes opt in through `THEMES_WITH_PLAYER`; the steps are in `templates/portfolios/common/r2_player.html`. An upload
+hangs off `Video.project` and never overwrites `Project.url`, so other themes keep playing the link. Vercel Cron calls
+`/tasks/video-cleanup/` daily (needs `CRON_SECRET`); by hand: `manage.py clean_uploaded_videos --dry-run`.
+`core/cloudflare_stream.py` only serves old `storage='stream'` rows. Tests: `core.test_r2_video`.
+
 ## Deployment
 
 There are two deployments. **Vercel** (`vercel deploy --prod` from this folder; project `skillifly`,

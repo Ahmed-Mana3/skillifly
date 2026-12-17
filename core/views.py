@@ -3426,7 +3426,7 @@ def _dashboard_context(request):
 
     # First-run state: the onboarding switch is on, the editor has no project yet and
     # is on the free plan (an expired payer must still see billing).
-    from core import activation, launch, onboarding
+    from core import activation, launch, onboarding, video_access
     arabic_ctx = request.path.startswith('/ar/')
     is_first_run = (
         onboarding.onboarding_enabled() and projects_count == 0 and plan_state == 'free'
@@ -3481,6 +3481,7 @@ def _dashboard_context(request):
         'is_first_run': is_first_run,
         'welcome_url': welcome_url,
         'next_step': next_step,
+        'video_countdown': video_access.deletion_countdown(request.user),
     }
 
 def _require_verified_email(request, next_url, arabic=False):
@@ -5092,8 +5093,7 @@ def image_thumb(request, name, size):
 # one-time tus upload URL, and the browser then streams the bytes straight to
 # Cloudflare. Neither the video nor the API token ever passes through Django.
 
-# Containers/codecs Cloudflare Stream accepts. Kept server-side as the source
-# of truth and mirrored into the upload page for client-side pre-checking.
+# What the file picker offers. The browser turns whatever it can read into a 1080p MP4.
 VIDEO_ALLOWED_MIME_TYPES = [
     'video/mp4',
     'video/quicktime',
@@ -5123,28 +5123,30 @@ def _format_bytes(num_bytes):
 
 def _upload_video_context(request):
     """Shared context for the English and Arabic upload pages."""
-    from . import cloudflare_stream
+    from . import r2_video, video_access
 
-    quota = request.user.storage_quota_bytes
-    used = request.user.storage_used_bytes
+    user = request.user
+    profile = Profile.objects.select_related('theme__category').filter(user=user).first()
+    quota = user.storage_quota_bytes
+    used = user.storage_used_bytes
 
     return {
         'max_upload_bytes': settings.VIDEO_MAX_UPLOAD_BYTES,
-        'max_upload_mb': max(1, round(settings.VIDEO_MAX_UPLOAD_BYTES / (1024 * 1024))),
         'max_duration_seconds': settings.VIDEO_MAX_DURATION_SECONDS,
         'allowed_mime_types': ','.join(VIDEO_ALLOWED_MIME_TYPES),
         'max_upload_label': _format_bytes(settings.VIDEO_MAX_UPLOAD_BYTES),
-        'storage_quota': quota,
-        'storage_used': used,
         'storage_free': max(0, quota - used),
         'storage_quota_label': _format_bytes(quota),
         'storage_used_label': _format_bytes(used),
         'storage_free_label': _format_bytes(max(0, quota - used)),
         'storage_used_pct': min(100, int(round(100.0 * used / quota))) if quota else 0,
-        'cloudflare_configured': cloudflare_stream.is_configured(),
-        'webhook_configured': bool(settings.CLOUDFLARE_STREAM_WEBHOOK_SECRET),
-        'projects': request.user.projects.all(),
-        'recent_videos': request.user.videos.all()[:8],
+        'plan_storage_label': _format_bytes(settings.VIDEO_STORAGE_ANNUAL_BYTES).replace('.0', ''),
+        'uploads_configured': r2_video.is_configured(),
+        'has_annual_plan': user.has_active_annual_plan,
+        'theme_plays_uploads': video_access.theme_plays_uploads(profile),
+        'video_countdown': video_access.deletion_countdown(user),
+        'projects': user.projects.all(),
+        'my_videos': user.videos.exclude(storage='r2', status='pending').select_related('project'),
     }
 
 
@@ -5170,90 +5172,246 @@ def arabic_upload_video_view(request):
     return render(request, 'dashboard/arabic_upload_video.html', context)
 
 
+def _upload_error(request, code, status):
+    """JSON error in the language of the page the user is on."""
+    en, ar = {
+        'bad_request': ('Could not read the upload request.', 'تعذّرت قراءة طلب الرفع.'),
+        'annual_required': ('Video uploads are part of the annual plan.', 'رفع الفيديوهات متاح لمشتركي الباقة السنوية.'),
+        'empty': ('That file looks empty.', 'يبدو أن هذا الملف فارغ.'),
+        'too_big': (f'Videos can be up to {_format_bytes(settings.VIDEO_MAX_UPLOAD_BYTES)}.',
+                    f'الحد الأقصى للفيديو هو {_format_bytes(settings.VIDEO_MAX_UPLOAD_BYTES)}.'),
+        'too_long': (f'Videos can be up to {settings.VIDEO_MAX_DURATION_SECONDS // 60} minutes long.',
+                     f'الحد الأقصى لمدة الفيديو هو {settings.VIDEO_MAX_DURATION_SECONDS // 60} دقيقة.'),
+        'too_large_frame': ('Videos can be up to 1080p.', 'أعلى دقة مسموحة هي 1080p.'),
+        'quota_exceeded': ('There is not enough space left. Delete a video to make room.',
+                           'المساحة المتبقية لا تكفي. احذف أحد الفيديوهات لتوفير مساحة.'),
+        'unavailable': ('Video uploads are not available right now. Please try again later.',
+                        'رفع الفيديو غير متاح حاليًا. من فضلك حاول لاحقًا.'),
+        'project_missing': ('That project could not be found.', 'تعذّر العثور على هذا المشروع.'),
+        'upload_incomplete': ('The upload did not arrive in full. Please try again.',
+                              'لم يصل الملف كاملًا. من فضلك حاول مرة أخرى.'),
+        'theme_unsupported': ('Your current theme cannot play uploaded videos yet.',
+                              'تصميمك الحالي لا يشغّل الفيديوهات المرفوعة بعد.'),
+        'delete_failed': ('The video could not be deleted. Please try again.',
+                          'تعذّر حذف الفيديو. من فضلك حاول مرة أخرى.'),
+    }[code]
+    arabic = '/ar/' in request.headers.get('Referer', '')
+    return JsonResponse({'error': ar if arabic else en, 'code': code}, status=status)
+
+
+def _frame_size(data):
+    """(width, height, duration) the browser measured, or None when missing or nonsense."""
+    try:
+        width, height, duration = int(data['width']), int(data['height']), float(data['duration'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if not (0 < width <= 20000 and 0 < height <= 20000 and 0 < duration < 10 ** 6):
+        return None
+    return width, height, duration
+
+
 @login_required
 @require_POST
 def create_video_upload(request):
-    """Reserve a Cloudflare Stream upload and hand the browser a one-time URL.
+    """Reserve space and hand the browser one signed PUT link per part of the file.
 
-    Returns ``{uploadURL, videoId}``. The quota check runs *before* we call
-    Cloudflare so a user over their limit never causes an upload slot to be
-    created.
+    Plan, size and space are checked *before* R2 is contacted, so a user who may not upload
+    never causes anything to be created there.
     """
-    from . import cloudflare_stream
+    from . import r2_video
 
     try:
         data = json.loads(request.body or b'{}')
-    except ValueError:
-        return JsonResponse({'error': 'Could not read the upload request.'}, status=400)
-    if not isinstance(data, dict):
-        return JsonResponse({'error': 'Could not read the upload request.'}, status=400)
+        filesize = int(data.get('filesize'))
+    except (AttributeError, TypeError, ValueError):
+        return _upload_error(request, 'bad_request', 400)
+    frame = _frame_size(data)
+    if frame is None:
+        return _upload_error(request, 'bad_request', 400)
+    width, height, duration = frame
 
-    filename = (data.get('filename') or '').strip()[:255]
-    filesize = data.get('filesize')
-    project_id = data.get('project_id')
-
-    try:
-        filesize = int(filesize)
-    except (TypeError, ValueError):
-        return JsonResponse({'error': 'Could not read the file size.'}, status=400)
+    if not request.user.has_active_annual_plan:
+        return _upload_error(request, 'annual_required', 403)
     if filesize <= 0:
-        return JsonResponse({'error': 'That file looks empty.'}, status=400)
-
+        return _upload_error(request, 'empty', 400)
     if filesize > settings.VIDEO_MAX_UPLOAD_BYTES:
-        return JsonResponse({
-            'error': f'Videos can be up to {_format_bytes(settings.VIDEO_MAX_UPLOAD_BYTES)}.'
-        }, status=400)
-
-    # Storage quota — checked before Cloudflare is contacted.
+        return _upload_error(request, 'too_big', 400)
+    if duration > settings.VIDEO_MAX_DURATION_SECONDS + 1:
+        return _upload_error(request, 'too_long', 400)
+    if min(width, height) > 1080 or max(width, height) > 1920:
+        return _upload_error(request, 'too_large_frame', 400)
     if not request.user.has_storage_room_for(filesize):
-        return JsonResponse({
-            'error': 'You are out of video storage. Upgrade your storage add-on to upload more.',
-            'code': 'quota_exceeded',
-        }, status=402)
+        return _upload_error(request, 'quota_exceeded', 402)
+    if not r2_video.is_configured():
+        return _upload_error(request, 'unavailable', 503)
 
-    is_ar = (
-        request.COOKIES.get('skillifly_lang') == 'ar'
-        or '/ar/' in request.headers.get('Referer', '')
-    )
-    under_development_msg = (
-        'هذه الميزة ما زالت قيد التطوير حالياً.'
-        if is_ar
-        else 'This feature is currently under development.'
-    )
-
-    if not cloudflare_stream.is_configured():
-        return JsonResponse({
-            'error': under_development_msg,
-        }, status=503)
-
-    # Only ever attach to a project the caller actually owns.
-    project = None
-    if project_id:
-        project = Project.objects.filter(pk=project_id, user=request.user).first()
-        if project is None:
-            return JsonResponse({'error': 'That project could not be found.'}, status=400)
-
+    uid, key = r2_video.new_key(request.user.id)
     try:
-        upload_url, stream_uid = cloudflare_stream.create_tus_upload_url(
-            user_id=request.user.id,
-            filesize=filesize,
-            filename=filename or None,
-            max_duration_seconds=settings.VIDEO_MAX_DURATION_SECONDS,
-        )
-    except cloudflare_stream.CloudflareStreamError:
-        return JsonResponse({
-            'error': under_development_msg,
-        }, status=502)
+        upload_id, part_size, links = r2_video.start_upload(key, filesize)
+    except r2_video.R2VideoError:
+        return _upload_error(request, 'unavailable', 502)
 
     video = Video.objects.create(
-        user=request.user,
-        project=project,
-        cloudflare_uid=stream_uid,
-        status='pending',
-        title=filename,
-        size_bytes=filesize,
+        user=request.user, storage='r2', cloudflare_uid=uid, r2_key=key, r2_upload_id=upload_id,
+        status='pending', title=str(data.get('filename') or '').strip()[:255], size_bytes=filesize,
+        width=width, height=height, duration_seconds=duration,
     )
-    return JsonResponse({'uploadURL': upload_url, 'videoId': video.id})
+    return JsonResponse({'videoId': video.id, 'partSize': part_size, 'urls': links})
+
+
+def _save_poster(video, upload):
+    """Store the cover frame the browser captured. A bad image only means no cover."""
+    from io import BytesIO
+
+    from django.core.files.base import ContentFile
+    from PIL import Image
+
+    if not upload or upload.size > 3 * 1024 * 1024:
+        return
+    try:
+        image = Image.open(upload)
+        if max(image.size) > 4096:
+            return
+        image = image.convert('RGB')
+        image.thumbnail((1920, 1920))
+        buffer = BytesIO()
+        image.save(buffer, 'JPEG', quality=84, optimize=True, progressive=True)
+    except Exception:
+        logger.warning('video %s: cover image could not be read', video.pk)
+        return
+    video.poster.save(f'{video.cloudflare_uid}.jpg', ContentFile(buffer.getvalue()), save=False)
+
+
+def _attach_video(video, project):
+    """Show the upload on a project. The project's own link and image are never replaced."""
+    from django.core.files.base import ContentFile
+
+    # One upload per project: the previous one stays in the user's videos.
+    Video.objects.filter(project=project, storage='r2').exclude(pk=video.pk).update(project=None)
+    video.project = project
+    video.save(update_fields=['project', 'updated_at'])
+    if video.poster and not project.image:
+        # A copy, so deleting the video later leaves the project's image alone.
+        with video.poster.open('rb') as source:
+            project.image.save(f'{video.cloudflare_uid}.jpg', ContentFile(source.read()), save=False)
+        project.save(update_fields=['image'])
+
+
+def _finished_upload(video):
+    from . import r2_video
+    return JsonResponse({
+        'src': r2_video.play_url(video.r2_key),
+        'poster': video.poster.url if video.poster else '',
+        'project': video.project.title if video.project else '',
+    })
+
+
+@login_required
+@require_POST
+def finish_video_upload(request, video_id):
+    """All parts arrived: join them, check the real size, and put the video on a project."""
+    from . import r2_video, video_access
+
+    video = get_object_or_404(Video, pk=video_id, user=request.user, storage='r2')
+    if video.status == 'ready':  # a retry after the first answer was lost
+        return _finished_upload(video)
+
+    try:
+        etags = json.loads(request.POST.get('etags') or '')
+    except ValueError:
+        etags = None
+    if not (isinstance(etags, list) and etags and all(isinstance(e, str) and 0 < len(e) < 200 for e in etags)):
+        return _upload_error(request, 'bad_request', 400)
+
+    # Everything about the target is checked before the upload is joined, so a refusal can be retried.
+    target = request.POST.get('project', '')
+    project = None
+    if target == 'new':
+        profile = Profile.objects.select_related('theme__category').filter(user=request.user).first()
+        if not video_access.theme_plays_uploads(profile):
+            return _upload_error(request, 'theme_unsupported', 400)
+    elif target:
+        project = request.user.projects.filter(pk=target).first() if target.isdigit() else None
+        if project is None:
+            return _upload_error(request, 'project_missing', 400)
+
+    try:
+        real_size = r2_video.finish_upload(video.r2_key, video.r2_upload_id, etags)
+    except r2_video.R2VideoError:
+        return _upload_error(request, 'upload_incomplete', 502)
+
+    if real_size != video.size_bytes:
+        # Not the file space was reserved for.
+        video.r2_upload_id = ''
+        try:
+            r2_video.destroy(video)
+        except r2_video.R2VideoError:
+            video.status = 'error'
+            video.save(update_fields=['r2_upload_id', 'status', 'updated_at'])
+        return _upload_error(request, 'upload_incomplete', 400)
+
+    title = request.POST.get('title', '').strip()[:255]
+    if title:
+        video.title = title
+    video.status, video.r2_upload_id = 'ready', ''
+    _save_poster(video, request.FILES.get('poster'))
+    video.save()
+
+    if target == 'new':
+        last = request.user.projects.order_by('-order').values_list('order', flat=True).first()
+        project = Project.objects.create(
+            user=request.user, title=video.title or 'Video', order=(last or 0) + 1,
+            video_type='reel' if video.height > video.width else 'long',
+            media_width=video.width, media_height=video.height,
+        )
+    if project is not None:
+        _attach_video(video, project)
+
+    return _finished_upload(video)
+
+
+@login_required
+@require_POST
+def attach_video(request, video_id):
+    """Move a finished upload to another of the user's projects (or to none)."""
+    video = get_object_or_404(Video, pk=video_id, user=request.user, storage='r2', status='ready')
+    target = request.POST.get('project', '')
+    if not target:
+        video.project = None
+        video.save(update_fields=['project', 'updated_at'])
+        return JsonResponse({'project': ''})
+    project = request.user.projects.filter(pk=target).first() if target.isdigit() else None
+    if project is None:
+        return _upload_error(request, 'project_missing', 400)
+    _attach_video(video, project)
+    return JsonResponse({'project': project.title})
+
+
+@login_required
+@require_POST
+def delete_video(request, video_id):
+    """Delete a finished upload for good and free its space."""
+    from . import r2_video
+
+    video = get_object_or_404(Video, pk=video_id, user=request.user, storage='r2')
+    try:
+        r2_video.destroy(video)
+    except r2_video.R2VideoError:
+        return _upload_error(request, 'delete_failed', 502)
+    return JsonResponse({'deleted': True})
+
+
+def video_cleanup_task(request):
+    """Daily job (Vercel Cron): delete uploads past their countdown and abandoned uploads."""
+    import hmac
+
+    from . import video_access
+
+    expected = f'Bearer {settings.CRON_SECRET}'
+    if not settings.CRON_SECRET or not hmac.compare_digest(
+            request.headers.get('Authorization', '').encode(), expected.encode()):
+        return HttpResponseForbidden()
+    return JsonResponse({'expired': video_access.purge_expired(), 'abandoned': video_access.purge_abandoned()})
 
 
 @login_required
@@ -5270,6 +5428,15 @@ def cancel_video_upload(request, video_id):
     from . import cloudflare_stream
 
     video = get_object_or_404(Video, pk=video_id, user=request.user)
+
+    if video.storage == 'r2' and video.status == 'pending':
+        from . import r2_video
+        try:
+            r2_video.destroy(video)
+            return JsonResponse({'cancelled': True})
+        except r2_video.R2VideoError:
+            # The daily cleanup retries; the row keeps holding its space until then.
+            return JsonResponse({'cancelled': False}, status=502)
 
     # Once Cloudflare has finished processing, the video is real content the
     # user may have published, so cancelling must not silently destroy it.
@@ -5308,7 +5475,7 @@ def video_status(request, video_id):
     # Only still-unfinished uploads need a Cloudflare round trip. The refresh is
     # best effort: if Cloudflare is unreachable or unconfigured we keep the
     # status we already have rather than failing the user's page.
-    if video.status in ('pending', 'processing'):
+    if video.storage == 'stream' and video.status in ('pending', 'processing'):
         try:
             result = cloudflare_stream.get_video(video.cloudflare_uid)
         except cloudflare_stream.CloudflareStreamError:
@@ -5330,8 +5497,8 @@ def video_status(request, video_id):
         'error_message': video.error_message,
         # Player URLs are built server-side so the browser never needs to know
         # Cloudflare's URL scheme.
-        'embed': video.embed_url if video.is_ready else '',
-        'watch': video.watch_url if video.is_ready else '',
+        'embed': video.embed_url if video.is_ready and video.storage == 'stream' else '',
+        'watch': video.watch_url if video.is_ready and video.storage == 'stream' else '',
     })
 
 

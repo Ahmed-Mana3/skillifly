@@ -1,0 +1,41 @@
+{% comment %}
+"Your videos will be deleted in N days" label, shown once the annual plan has ended.
+Needs `video_countdown` (core.video_access.deletion_countdown); renders nothing when it is None.
+
+  {% include "dashboard/_video_countdown.html" with ar=True %}
+{% endcomment %}
+{% if video_countdown %}{% with n=video_countdown.days_left c=video_countdown.count %}
+<style>
+  .vc { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding: 18px 22px; border-radius: 20px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; }
+  .vc.is-urgent { background: #fff1f2; border-color: #fecdd3; color: #881337; }
+  .vc__days { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 84px; padding: 10px 14px; border-radius: 16px; background: #fff; border: 1px solid currentColor; line-height: 1.1; }
+  .vc__num { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .vc__unit { font-size: 12px; font-weight: 700; margin-top: 2px; }
+  .vc__body { flex: 1 1 260px; min-width: 0; }
+  .vc__title { font-size: 15.5px; font-weight: 800; line-height: 1.4; }
+  .vc__text { font-size: 13px; font-weight: 500; line-height: 1.6; margin-top: 3px; }
+  .vc__bar { height: 6px; border-radius: 99px; margin-top: 11px; background: rgba(120, 53, 15, .14); overflow: hidden; }
+  .vc__bar > span { display: block; height: 100%; border-radius: 99px; background: currentColor; }
+  .vc__cta { flex-shrink: 0; }
+  @media (max-width: 640px) { .vc__cta { width: 100%; justify-content: center; } }
+</style>
+<section class="vc {% if video_countdown.urgent %}is-urgent{% endif %} mb-8" id="video-countdown" role="status">
+  {% if n %}
+  <div class="vc__days">
+    <span class="vc__num">{{ n }}</span>
+    <span class="vc__unit">{% if ar %}{% if n >= 3 and n <= 10 %}أيام{% elif n <= 2 %}يوم{% else %}يومًا{% endif %}{% else %}day{{ n|pluralize }} left{% endif %}</span>
+  </div>
+  {% endif %}
+  <div class="vc__body">
+    {% if ar %}
+    <p class="vc__title">{% if not n %}سيتم حذف فيديوهاتك اليوم{% elif n == 1 %}سيتم حذف فيديوهاتك خلال يوم واحد{% elif n == 2 %}سيتم حذف فيديوهاتك خلال يومين{% elif n <= 10 %}سيتم حذف فيديوهاتك خلال {{ n }} أيام{% else %}سيتم حذف فيديوهاتك خلال {{ n }} يومًا{% endif %}</p>
+    <p class="vc__text">انتهى اشتراكك السنوي، فتوقّف عرض {% if c == 1 %}الفيديو الذي رفعته{% elif c == 2 %}الفيديوهين اللذين رفعتهما{% else %}الفيديوهات التي رفعتها ({{ c }}){% endif %}. جدّد قبل <span dir="ltr">{{ video_countdown.delete_at|date:"j/n/Y" }}</span> وستعود للعمل كما كانت. بعد ذلك تُحذف نهائيًا.</p>
+    {% else %}
+    <p class="vc__title">{% if n %}Your videos will be deleted in {{ n }} day{{ n|pluralize }}{% else %}Your videos will be deleted today{% endif %}</p>
+    <p class="vc__text">Your annual plan has ended, so the {% if c == 1 %}video you uploaded has{% else %}{{ c }} videos you uploaded have{% endif %} stopped playing. Renew before {{ video_countdown.delete_at|date:"j M Y" }} and {% if c == 1 %}it comes{% else %}they come{% endif %} back as {% if c == 1 %}it was{% else %}they were{% endif %}. After that {% if c == 1 %}it is{% else %}they are{% endif %} deleted for good.</p>
+    {% endif %}
+    <div class="vc__bar" aria-hidden="true"><span style="width: {{ video_countdown.left_pct }}%;"></span></div>
+  </div>
+  <a href="{% if ar %}{% url 'arabic_payment' %}{% else %}{% url 'payment' %}{% endif %}" class="btn-primary btn-sm vc__cta">{% if ar %}جدّد الاشتراك السنوي{% else %}Renew annual plan{% endif %}</a>
+</section>
+{% endwith %}{% endif %}

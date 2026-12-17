@@ -111,7 +111,7 @@ def video_feed(editor_cards, arabic=False):
         Project.objects.filter(user_id__in=by_user)
         .select_related('category')
         .prefetch_related(Prefetch(
-            'videos', queryset=Video.objects.filter(status='ready').order_by('-updated_at'), to_attr='ready_videos'))
+            'videos', queryset=Video.objects.filter(status='ready', storage='stream').order_by('-updated_at'), to_attr='ready_videos'))
         .order_by('order', 'id')
     )
     queues = {uid: [] for uid in by_user}
