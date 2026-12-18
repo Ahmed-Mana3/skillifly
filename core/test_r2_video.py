@@ -511,7 +511,8 @@ class UploadPageTests(TestCase):
     def test_annual_subscriber_sees_the_uploader(self):
         response = self.page(annual_user())
         self.assertContains(response, 'id="vu-dropzone"')
-        self.assertContains(response, '0 / 10')
+        self.assertContains(response, '<span class="sf-num" id="vu-used">0</span> of <span class="sf-num">10</span> videos')
+        self.assertEqual(response.content.decode().count('class="vu-slot '), 10)
         self.assertContains(response, 'data-videos-left="10"')
         self.assertContains(response, 'data-max-bytes="524288000"')
         self.assertContains(response, 'Up to 15 minutes')

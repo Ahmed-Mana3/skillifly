@@ -43,7 +43,9 @@
       return m >= 60 ? Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2) + ':' + sec : m + ':' + sec;
     }
 
+    /* The stylesheet lays the stage out from data-state on the root. */
     function setState(name) {
+      root.setAttribute('data-state', name);
       root.querySelectorAll('[data-vu-state]').forEach(function (pane) {
         pane.hidden = pane.getAttribute('data-vu-state') !== name;
       });
@@ -56,12 +58,18 @@
     }
     function clearError() { $('vu-error').hidden = true; }
 
+    var pageTitle = document.title;
     function progress(label, fraction, detail, hint) {
       var pct = Math.max(0, Math.min(1, fraction)) * 100;
       if ($('vu-progress-label').textContent !== label) {
         $('vu-progress-label').textContent = label;
         $('sr-live').textContent = label;
+        // Which of the three steps is lit: prepare, upload, publish.
+        $('vu-uploading').setAttribute('data-stage',
+          label === t.preparing ? 'prepare' : label === t.finishing ? 'finish' : 'upload');
       }
+      root.style.setProperty('--vu-p', pct.toFixed(1) + '%');
+      document.title = Math.round(pct) + '% · ' + label;   // readable from another tab
       $('vu-progress-fill').style.width = pct.toFixed(1) + '%';
       $('vu-progress-bar').setAttribute('aria-valuenow', Math.round(pct));
       $('vu-progress-pct').textContent = Math.round(pct) + '%';
@@ -98,10 +106,41 @@
       return PREPARE_ERRORS[err && err.code] || (err && err.shown && err.message) || t.errGeneric;
     }
 
+    // --- The monitor: a frame of the chosen file ---------------------------------
+    var monitor = $('vu-monitor'), preview = $('vu-preview'), previewUrl = null;
+
+    function showPreview(file, info) {
+      clearPreview();
+      monitor.classList.toggle('is-portrait', info.height > info.width);
+      $('vu-badge-res').textContent = info.width + '×' + info.height;
+      $('vu-badge-dur').textContent = clock(info.duration);
+      // The browser may not be able to play the original (ProRes, HEVC...): the monitor then stays blank.
+      previewUrl = URL.createObjectURL(file);
+      preview.onloadedmetadata = function () {
+        try { preview.currentTime = Math.min(1, (preview.duration || 1) * 0.1); } catch (e) { /* stays on the first frame */ }
+      };
+      preview.onseeked = preview.onloadeddata = function () {
+        if (preview.videoWidth) monitor.classList.add('has-frame');
+      };
+      preview.onerror = function () { monitor.classList.remove('has-frame'); };
+      preview.src = previewUrl;
+    }
+
+    function clearPreview() {
+      if (!previewUrl) return;
+      preview.onloadedmetadata = preview.onseeked = preview.onloadeddata = preview.onerror = null;
+      preview.removeAttribute('src');
+      preview.load();
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+      monitor.classList.remove('has-frame');
+    }
+
     // --- Pick a file -----------------------------------------------------------
     function reset() {
       if (selected) { try { selected.info.input.dispose(); } catch (e) { /* already closed */ } }
       selected = null;
+      clearPreview();
       if ($('vu-file-input')) $('vu-file-input').value = '';
       clearError();
       setState('idle');
@@ -128,18 +167,38 @@
       $('vu-plan').textContent = info.mode === 'encode'
         ? t.planEncode.replace('{size}', bytes(info.estimate)) : t.planKeep;
       $('vu-title').value = file.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim().slice(0, 200);
+      showPreview(file, info);
       setState('selected');
     }
 
     var zone = $('vu-dropzone');
     if (!zone) return listActions();   // no uploader on the page (plan ended): only the list works
-    ['dragenter', 'dragover'].forEach(function (type) {
-      zone.addEventListener(type, function (e) { e.preventDefault(); zone.classList.add('is-dragover'); });
+    // A file can be dropped anywhere on the page; the drop area shows it is listening.
+    var dragDepth = 0;
+    function hasFiles(e) {
+      var types = e.dataTransfer && e.dataTransfer.types;
+      return !!types && Array.prototype.indexOf.call(types, 'Files') !== -1;
+    }
+    function waiting() { return root.getAttribute('data-state') === 'idle' && !job; }
+    window.addEventListener('dragenter', function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth++;
+      if (waiting()) zone.classList.add('is-dragover');
     });
-    ['dragleave', 'dragend', 'drop'].forEach(function (type) {
-      zone.addEventListener(type, function (e) { e.preventDefault(); zone.classList.remove('is-dragover'); });
+    window.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+    window.addEventListener('dragleave', function (e) {
+      if (!hasFiles(e)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) zone.classList.remove('is-dragover');
     });
-    zone.addEventListener('drop', function (e) { pick(e.dataTransfer && e.dataTransfer.files[0]); });
+    window.addEventListener('drop', function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();   // never let the browser navigate to the dropped file
+      dragDepth = 0;
+      zone.classList.remove('is-dragover');
+      if (waiting()) pick(e.dataTransfer.files[0]);
+    });
     $('vu-file-input').addEventListener('change', function () { if (this.files[0]) pick(this.files[0]); });
     $('vu-clear').addEventListener('click', reset);
     $('vu-start').addEventListener('click', start);
@@ -263,6 +322,7 @@
         release(work);
         var cancelled = work.cancelled || (err && err.code === 'cancelled');
         work.cancelled = true;   // stops the other parts from retrying
+        clearPreview();
         setState('idle');
         $('vu-file-input').value = '';
         showError(cancelled ? t.cancelled : messageFor(err));
@@ -270,6 +330,7 @@
         if (made) made.discard();
         $('vu-cancel').disabled = false;
         keepAwake(false);
+        document.title = pageTitle;
         job = null;
       }
     }
@@ -290,10 +351,16 @@
       video.preload = 'metadata';
       if (result.poster) video.poster = result.poster;
       video.src = result.src;
-      video.style.aspectRatio = made.width + ' / ' + made.height;
+      monitor.classList.toggle('is-portrait', made.height > made.width);
+      clearPreview();
       $('vu-player').replaceChildren(video);
       $('vu-ready-text').textContent = result.project
         ? t.readyProject.replace('{project}', result.project) : t.readyLibrary;
+      // The counter under the stage moves with it; the list itself comes with the next page load.
+      [['vu-used', 1], ['vu-left', -1]].forEach(function (pair) {
+        var el = $(pair[0]);
+        if (el) el.textContent = Math.max(0, parseInt(el.textContent, 10) + pair[1]);
+      });
       setState('ready');
       $('sr-live').textContent = $('vu-ready-text').textContent;
     }
@@ -374,6 +441,27 @@
         }
       });
     }
+    // --- Watching an upload from the list --------------------------------------------------
+    var box = $('vu-lightbox');
+    if (box && box.showModal) {
+      var closeBox = function () { if (box.open) box.close(); };
+      document.querySelectorAll('[data-vu-play]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          var video = document.createElement('video');
+          video.controls = video.autoplay = video.playsInline = true;
+          if (button.dataset.poster) video.poster = button.dataset.poster;
+          if (button.dataset.ratio) video.style.aspectRatio = button.dataset.ratio;
+          video.src = button.getAttribute('data-vu-play');
+          $('vu-lightbox-frame').replaceChildren(video);
+          $('vu-lightbox-title').textContent = button.dataset.title || '';
+          box.showModal();
+        });
+      });
+      $('vu-lightbox-close').addEventListener('click', closeBox);
+      box.addEventListener('click', function (e) { if (e.target === box) closeBox(); });   // the backdrop
+      box.addEventListener('close', function () { $('vu-lightbox-frame').replaceChildren(); });   // stops playback
+    }
+
     function listError(message) { $('vu-list-error-text').textContent = message; $('vu-list-error').hidden = false; }
     function clearListError() { $('vu-list-error').hidden = true; }
   });

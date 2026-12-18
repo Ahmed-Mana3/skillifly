@@ -1,51 +1,66 @@
 {% comment %}
-"Your videos" list on the upload page (dashboard/_upload_panel.html). video_upload.js wires each row by
-data-vu-video / data-vu-attach / data-vu-delete and shows list errors in #vu-list-error.
-Expects `ar` from the including template.
+"My videos" on the upload page (dashboard/_upload_panel.html): one card per upload. video_upload.js wires
+each card by data-vu-video / data-vu-attach / data-vu-delete, opens data-vu-play in the lightbox, and shows
+errors in #vu-list-error. Expects `ar` from the including template.
 {% endcomment %}
 {% if my_videos or has_annual_plan %}
-<section class="sf-card vu-videos" aria-labelledby="videos-title">
-  <div class="vu-videos__head">
-    <h2 id="videos-title" class="vu-videos__title vu-display">{% if ar %}فيديوهاتي{% else %}My videos{% endif %}</h2>
+<section class="vu-library vu-rise" style="--d: 180ms" aria-labelledby="videos-title">
+  <div class="vu-library__head">
+    <h2 id="videos-title" class="vu-library__title vu-display">{% if ar %}فيديوهاتي{% else %}My videos{% endif %}</h2>
     {% if my_videos %}<span class="vu-count" dir="ltr">{{ my_videos|length }}</span>{% endif %}
   </div>
-  <div id="vu-list-error" class="vu-alert vu-alert--error vu-videos__error" role="alert" hidden><i data-lucide="alert-triangle"></i><span id="vu-list-error-text"></span></div>
+  <div id="vu-list-error" class="vu-alert vu-alert--error vu-library__error" role="alert" hidden><i data-lucide="alert-triangle"></i><span id="vu-list-error-text"></span></div>
   {% if my_videos %}
-  <ul class="vu-list">
+  <ul class="vu-grid">
     {% for video in my_videos %}
-    <li class="vu-item" {% if video.storage == 'r2' %}data-vu-video="{{ video.id|stringformat:'d' }}"{% endif %}>
-      {% if video.poster %}<img src="{{ video.poster.url }}" alt="" class="vu-item__thumb" loading="lazy">
-      {% else %}<span class="vu-item__thumb vu-item__thumb--empty" aria-hidden="true"><i data-lucide="film"></i></span>{% endif %}
-      <div class="vu-item__body">
-        <p class="vu-item__name" dir="auto">{{ video.title|default:"—" }}</p>
-        <p class="vu-item__meta" dir="ltr">
-          <span>{{ video.created_at|date:"j/n/Y" }}</span>
-          {% if video.duration_display %}<span aria-hidden="true">·</span><span>{{ video.duration_display }}</span>{% endif %}
-          {% if video.size_bytes %}<span aria-hidden="true">·</span><span>{{ video.size_bytes|filesizeformat }}</span>{% endif %}
-        </p>
-        {% if video.status == 'error' %}<span class="sf-pill pill-expired vu-item__pill">{% if ar %}خطأ{% else %}Error{% endif %}</span>
-        {% elif video.id in storage_countdown.video_ids %}<span class="sf-pill pill-expired vu-item__pill">{% if ar %}سيُحذف <bdi dir="ltr">{{ storage_countdown.delete_at|date:"j/n" }}</bdi>{% else %}Deleted {{ storage_countdown.delete_at|date:"j M" }}{% endif %}</span>
-        {% elif not has_annual_plan %}<span class="sf-pill pill-warn vu-item__pill">{% if ar %}متوقف{% else %}Paused{% endif %}</span>{% endif %}
-      </div>
-      {% if video.storage == 'r2' %}
-      <div class="vu-item__tools">
-        {% if has_annual_plan and video.status == 'ready' %}
-        <label class="vu-shows">
-          <span class="vu-shows__label">{% if ar %}يظهر في{% else %}Shows in{% endif %}</span>
-          <select class="vu-select vu-shows__select" data-vu-attach>
-            <option value="">{% if ar %}لا يظهر في مشروع{% else %}No project{% endif %}</option>
-            {% for project in projects %}<option value="{{ project.id|stringformat:'d' }}" {% if project.id == video.project_id %}selected{% endif %}>{{ project.title }}</option>{% endfor %}
-          </select>
-        </label>
+    <li class="vu-card" {% if video.storage == 'r2' %}data-vu-video="{{ video.id|stringformat:'d' }}"{% endif %}>
+      <div class="vu-card__media">
+        {% if video.poster %}
+        <img src="{{ video.poster.url }}" alt="" class="vu-card__blur" loading="lazy" aria-hidden="true">
+        <img src="{{ video.poster.url }}" alt="" class="vu-card__img" loading="lazy">
+        {% else %}<span class="vu-card__blank" aria-hidden="true"><i data-lucide="film"></i></span>{% endif %}
+        {% if video.play_src %}
+        <button type="button" class="vu-card__play" data-vu-play="{{ video.play_src }}" data-title="{{ video.title }}"
+                {% if video.poster %}data-poster="{{ video.poster.url }}"{% endif %}
+                {% if video.width and video.height %}data-ratio="{{ video.width|stringformat:'d' }} / {{ video.height|stringformat:'d' }}"{% endif %}
+                aria-label="{% if ar %}تشغيل{% else %}Play{% endif %} {{ video.title }}"><span><i data-lucide="play"></i></span></button>
         {% endif %}
-        <button type="button" class="vu-delete" data-vu-delete>{% if ar %}حذف{% else %}Delete{% endif %}</button>
+        {% if video.duration_display %}<span class="vu-card__time" dir="ltr">{{ video.duration_display }}</span>{% endif %}
+        {% if video.status == 'error' %}<span class="sf-pill pill-expired vu-card__pill">{% if ar %}خطأ{% else %}Error{% endif %}</span>
+        {% elif video.id in storage_countdown.video_ids %}<span class="sf-pill pill-expired vu-card__pill">{% if ar %}سيُحذف <bdi dir="ltr">{{ storage_countdown.delete_at|date:"j/n" }}</bdi>{% else %}Deleted {{ storage_countdown.delete_at|date:"j M" }}{% endif %}</span>
+        {% elif not has_annual_plan %}<span class="sf-pill pill-warn vu-card__pill">{% if ar %}متوقف{% else %}Paused{% endif %}</span>{% endif %}
       </div>
-      {% endif %}
+      <div class="vu-card__body">
+        <div class="vu-card__text">
+          <p class="vu-card__name" dir="auto">{{ video.title|default:"—" }}</p>
+          <p class="vu-card__meta" dir="ltr">
+            <span>{{ video.created_at|date:"j/n/Y" }}</span>
+            {% if video.size_bytes %}<span aria-hidden="true">·</span><span>{{ video.size_bytes|filesizeformat }}</span>{% endif %}
+          </p>
+        </div>
+        {% if video.storage == 'r2' %}
+        <div class="vu-card__tools">
+          {% if has_annual_plan and video.status == 'ready' %}
+          <label class="vu-shows">
+            <span class="vu-shows__label">{% if ar %}يظهر في{% else %}Shows in{% endif %}</span>
+            <select class="vu-select vu-shows__select" data-vu-attach>
+              <option value="">{% if ar %}لا يظهر في مشروع{% else %}No project{% endif %}</option>
+              {% for project in projects %}<option value="{{ project.id|stringformat:'d' }}" {% if project.id == video.project_id %}selected{% endif %}>{{ project.title }}</option>{% endfor %}
+            </select>
+          </label>
+          {% endif %}
+          <button type="button" class="vu-delete" data-vu-delete>{% if ar %}حذف{% else %}Delete{% endif %}</button>
+        </div>
+        {% endif %}
+      </div>
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p class="vu-empty">{% if ar %}الفيديوهات التي ترفعها ستظهر هنا، ويمكنك أن تختار منها المشروع الذي يظهر فيه كل فيديو.{% else %}Videos you upload show up here, where you can choose which project each one plays in.{% endif %}</p>
+  <div class="vu-ghosts">
+    <div class="vu-ghosts__row" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p class="vu-ghosts__text">{% if ar %}الفيديوهات التي ترفعها ستظهر هنا، ويمكنك أن تختار منها المشروع الذي يظهر فيه كل فيديو.{% else %}Videos you upload show up here, where you can choose which project each one plays in.{% endif %}</p>
+  </div>
   {% endif %}
 </section>
 {% endif %}

@@ -5157,6 +5157,21 @@ def _upload_video_context(request):
     profile = Profile.objects.select_related('theme__category').filter(user=user).first()
     quota = user.video_quota
     used = user.videos_used
+    has_plan = user.has_active_annual_plan
+
+    # The owner can watch their own uploads from the list; the links are signed like the portfolio's.
+    videos = list(user.videos.exclude(storage='r2', status='pending').select_related('project'))
+    can_play = has_plan and r2_video.is_configured()
+    for v in videos:
+        ready = v.storage == 'r2' and v.status == 'ready' and v.r2_key
+        v.play_src = r2_video.play_url(v.r2_key) if (can_play and ready) else ''
+
+    # One cell per video the user may keep; past 30 the page shows a plain bar instead.
+    slots = None
+    if 0 < quota <= 30:
+        slots = ['used'] * min(used, quota) + ['free'] * max(0, quota - used)
+        if used < quota:
+            slots[used] = 'next'
 
     return {
         'max_upload_bytes': settings.VIDEO_MAX_UPLOAD_BYTES,
@@ -5170,14 +5185,15 @@ def _upload_video_context(request):
         'videos_used_pct': min(100, int(round(100.0 * used / quota))) if quota else 0,
         'plan_videos': settings.VIDEO_ANNUAL_VIDEOS,
         'uploads_configured': r2_video.is_configured(),
-        'has_annual_plan': user.has_active_annual_plan,
+        'has_annual_plan': has_plan,
+        'video_slots': slots,
         'theme_plays_uploads': video_access.theme_plays_uploads(profile),
         'video_countdown': video_access.deletion_countdown(user),
         'storage_countdown': video_access.storage_countdown(user),
         'storage_packs': _storage_packs(user),
         'plan_state': _upload_plan_state(user),
         'projects': user.projects.all(),
-        'my_videos': user.videos.exclude(storage='r2', status='pending').select_related('project'),
+        'my_videos': videos,
     }
 
 
