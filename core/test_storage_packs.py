@@ -45,13 +45,13 @@ def long_annual(username='sara'):
 class PriceTests(TestCase):
     def test_prices(self):
         self.assertEqual(pricing.PLAN_CATALOGUE['pro_annual'][0], '799.00')
-        self.assertEqual(pricing.STORAGE_CATALOGUE['storage_10gb'][0], '250.00')
+        self.assertEqual(pricing.STORAGE_CATALOGUE['storage_10gb'][0], '100.00')
         self.assertEqual(pricing.annual_saving(), Decimal('389'))
 
     def test_pages_show_them_with_the_storage_feature(self):
         for name, texts in {
-            'payment': ('799', 'Save 389 EGP', 'Upload 10 videos', 'New', 'Add 10 more videos', '250 EGP a year'),
-            'arabic_payment': ('799', 'وفّر 389 جنيهًا', 'ارفع 10 فيديوهات', 'جديد', 'زوّد 10 فيديوهات', '250 جنيه في السنة'),
+            'payment': ('799', 'Save 389 EGP', 'Upload 10 videos', 'New', 'Add 10 more videos', '100 EGP a year'),
+            'arabic_payment': ('799', 'وفّر 389 جنيهًا', 'ارفع 10 فيديوهات', 'جديد', 'زوّد 10 فيديوهات', '100 جنيه في السنة'),
             'index': ('799', 'Save 389 EGP', 'about 67 EGP a month', 'Upload 10 videos'),
             'arabic_landing': ('799', 'وفّر 389 جنيهًا', 'حوالي 67 جنيهًا', 'ارفع 10 فيديوهات'),
         }.items():
@@ -121,19 +121,19 @@ class BuyTests(TempMediaMixin, TestCase):
         user = annual_user()
         self.client.force_login(user)
         page = self.client.get(self.url)
-        self.assertContains(page, '250.00')
+        self.assertContains(page, '100.00')
         self.assertNotContains(page, 'manualCouponInput')
         self.assertRedirects(self.receipt(), reverse('upload_video'), fetch_redirect_response=False)
         pack = StoragePack.objects.get()
-        self.assertEqual((pack.status, pack.amount, (pack.expires_at - pack.starts_at).days), ('paid', 250, 365))
+        self.assertEqual((pack.status, pack.amount, (pack.expires_at - pack.starts_at).days), ('paid', 100, 365))
         self.assertEqual(user.video_quota, 20)
         receipt = ManualPayment.objects.get()
-        self.assertEqual((receipt.storage_pack, receipt.user_payment, receipt.amount_expected), (pack, None, 250))
+        self.assertEqual((receipt.storage_pack, receipt.user_payment, receipt.amount_expected), (pack, None, 100))
 
     def test_coupons_do_not_work_on_storage(self):
         self.client.force_login(annual_user())
         self.receipt(self.url + '?coupon=SKILLIFLY2026', coupon='SKILLIFLY2026')
-        self.assertEqual(StoragePack.objects.get().amount, 250)
+        self.assertEqual(StoragePack.objects.get().amount, 100)
 
     def test_renewing_early_starts_when_the_old_pack_ends(self):
         user = annual_user()
@@ -157,7 +157,7 @@ class BuyTests(TempMediaMixin, TestCase):
         made = {'status': 'success', 'data': {'intent_key': 'KEY1', 'url': 'https://pay.example/1'}}
         with mock.patch('payments.views.fw_service.create_transaction', return_value=made) as create:
             self.assertEqual(self.client.get('/ar/fawaterk/checkout/storage_10gb/').status_code, 200)
-        self.assertEqual(create.call_args.kwargs['cart_total'], '250.00')
+        self.assertEqual(create.call_args.kwargs['cart_total'], '100.00')
         pack = StoragePack.objects.get()
         self.assertEqual((pack.status, pack.video_count, user.video_quota), ('pending', 10, 10))
         paid = {'data': {'payment_status': 'paid'}}
@@ -305,7 +305,7 @@ class PageTests(TestCase):
         self.assertContains(self.page(user, 'dashboard', True), '>جديد</span>')
         upload = self.page(user, 'upload_video', True)
         self.assertContains(upload, 'id="vu-buy-storage"')
-        self.assertContains(upload, '250 جنيه في السنة')
+        self.assertContains(upload, '100 جنيه في السنة')
 
     def test_free_user_is_not_shown_the_monthly_message(self):
         page = self.page(make_editor(), 'dashboard')

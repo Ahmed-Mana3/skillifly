@@ -16,12 +16,13 @@ PLAN_CATALOGUE = {
 # The key keeps its old name: it is in checkout URLs and stored on old receipts.
 STORAGE_PLAN = 'storage_10gb'
 STORAGE_PACK_VIDEOS = 10
-STORAGE_CATALOGUE = {STORAGE_PLAN: ('250.00', 'Extra 10 videos', 365)}
+STORAGE_CATALOGUE = {STORAGE_PLAN: ('100.00', 'Extra 10 videos', 365)}
 
 # What a plan cost before today's price, as (valid until, amount). Reports compare a payment with
 # the price of its own day; otherwise every old payment would look like a discount.
 PAST_PRICES = {
     'pro_annual': [(datetime(2026, 12, 17, 17, 45, tzinfo=timezone.utc), '449.00')],
+    STORAGE_PLAN: [(datetime(2026, 12, 18, 2, 0, tzinfo=timezone.utc), '250.00')],
 }
 
 

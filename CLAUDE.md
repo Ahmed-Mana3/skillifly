@@ -66,7 +66,7 @@ templates plus `Theme`/`Category` DB rows. `/preview/<theme>` renders the auto-s
 `alex_mercer` via `get_or_create_mock_user()`.
 
 **Payments and visibility:** prices live in `payments/pricing.py` (monthly 99 EGP/30d, `pro_annual` 799 EGP/365d,
-`storage_10gb` = 10 extra videos, 250 EGP/365d; past prices in `PAST_PRICES`; templates use `{% load pricing %}`). Legacy `pro_monthly` rows may
+`storage_10gb` = 10 extra videos, 100 EGP/365d; past prices in `PAST_PRICES`; templates use `{% load pricing %}`). Legacy `pro_monthly` rows may
 still exist. Extra videos are a `StoragePack`, never a `UserPayment`, because the latest `UserPayment` decides visibility. `UserPayment.is_active` means
 paid and still within the plan's day window. `preview_view` automatically flips a profile to private when
 the latest payment has lapsed (the mock user is exempt). `SKILLIFLY_COUPON_CODE` bypasses payment.

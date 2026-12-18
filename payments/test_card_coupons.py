@@ -95,4 +95,4 @@ class CardCouponTests(TestCase):
         with mock.patch('core.models.CustomUser.has_active_annual_plan', new_callable=mock.PropertyMock,
                         return_value=True):
             _, create = self.checkout(plan='storage_10gb', coupon='SKILLIFLY2026')
-        self.assertEqual(self.charged(create), '250.00')
+        self.assertEqual(self.charged(create), '100.00')
