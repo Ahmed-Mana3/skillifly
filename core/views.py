@@ -5169,7 +5169,6 @@ def _upload_video_context(request):
         'storage_free_label': _format_bytes(max(0, quota - used)),
         'storage_used_pct': min(100, int(round(100.0 * used / quota))) if quota else 0,
         'plan_storage_label': _format_bytes(settings.VIDEO_STORAGE_ANNUAL_BYTES).replace('.0', ''),
-        'retention_days': settings.VIDEO_RETENTION_DAYS,
         'uploads_configured': r2_video.is_configured(),
         'has_annual_plan': user.has_active_annual_plan,
         'theme_plays_uploads': video_access.theme_plays_uploads(profile),

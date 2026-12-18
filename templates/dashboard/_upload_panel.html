@@ -3,8 +3,7 @@ The whole "Upload a video" page body, shared by upload_video.html and arabic_upl
 (is_arabic_page picks the language). Behaviour: static/js/video_upload.js + video_prepare.js, which find
 their elements by the vu-* ids and data-vu-* attributes below: keep those when changing the markup.
 
-Layout: on wide screens the uploader and the video list sit in the main column, storage and "how it
-works" in a side column. On phones the columns dissolve (display: contents) and `order` puts the
+Layout: on wide screens the uploader and the video list sit in the main column, storage in a side column. On phones the columns dissolve (display: contents) and `order` puts the
 uploader first, then storage, the list, and the explanation last.
 {% endcomment %}
 {% with ar=is_arabic_page %}
@@ -60,7 +59,6 @@ uploader first, then storage, the list, and the explanation last.
       <i data-lucide="{% if ar %}arrow-right{% else %}arrow-left{% endif %}"></i>{% if ar %}لوحة التحكم{% else %}Dashboard{% endif %}
     </a>
     <h1 class="vu-title vu-display">{% if ar %}ارفع فيديو{% else %}Upload a video{% endif %}</h1>
-    <p class="vu-lede">{% if ar %}ارفع أعمالك مرة واحدة، وتعمل في معرضك مباشرةً بجودة حتى 1080p، بدون إعلانات يوتيوب أو روابط درايف.{% else %}Upload your work once and it plays right on your portfolio, in up to 1080p, with no YouTube ads or Drive links.{% endif %}</p>
   </header>
 
   {% include "dashboard/_video_countdown.html" %}
@@ -231,17 +229,6 @@ uploader first, then storage, the list, and the explanation last.
           <p class="vu-more__text">{% if ar %}زوّد 10 جيجابايت مقابل {% price 'storage_10gb' %} جنيه في السنة، فوق مساحة باقتك. يمكنك شراؤها أكثر من مرة.{% else %}Add 10 GB for {% price 'storage_10gb' %} EGP a year, on top of your plan. You can add it more than once.{% endif %}</p>
           <a id="vu-buy-storage" href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}" class="vu-btn vu-btn--quiet vu-btn--block"><i data-lucide="plus"></i>{% if ar %}زوّد 10 جيجابايت{% else %}Add 10 GB{% endif %}</a>
         </div>
-      </section>
-
-      <!-- How it works -->
-      <section class="vu-how vu-o4" aria-labelledby="how-title">
-        <h2 id="how-title" class="vu-side-title">{% if ar %}طريقة العمل{% else %}How it works{% endif %}</h2>
-        <ol class="vu-how__steps">
-          <li><b>{% if ar %}اختر الفيديو.{% else %}Choose a video.{% endif %}</b> {% if ar %}من الكمبيوتر أو الموبايل، حتى ساعة.{% else %}From your computer or phone, up to an hour long.{% endif %}</li>
-          <li><b>{% if ar %}نجهّزه للويب.{% else %}We get it ready for the web.{% endif %}</b> {% if ar %}إذا كان أعلى من 1080p نضغطه على جهازك قبل الرفع. أبقِ الصفحة مفتوحة حتى ينتهي.{% else %}Anything above 1080p is compressed on your device first. Keep the page open until it finishes.{% endif %}</li>
-          <li><b>{% if ar %}يعمل في معرضك.{% else %}It plays on your portfolio.{% endif %}</b> {% if ar %}أضفه إلى مشروع، ويعمل هناك بمشغّلنا بدون إعلانات.{% else %}Put it on a project and it plays there in our own player, with no ads.{% endif %}</li>
-        </ol>
-        <p class="vu-how__fine">{% if ar %}الرفع جزء من باقتك السنوية. إذا انتهت الباقة تتوقف الفيديوهات، وتُحذف بعد {{ retention_days }} يومًا إن لم تجدّد.{% else %}Uploads are part of your annual plan. If it ends, your videos stop playing and are deleted after {{ retention_days }} days unless you renew.{% endif %}</p>
       </section>
     </aside>
   </div>
