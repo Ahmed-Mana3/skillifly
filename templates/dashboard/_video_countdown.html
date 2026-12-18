@@ -1,7 +1,7 @@
 {% load pricing %}{% comment %}
 "Your videos will be deleted in N days" labels. Each renders nothing when its variable is None:
   video_countdown    the annual plan ended (core.video_access.deletion_countdown)
-  storage_countdown  extra storage ended and the videos no longer fit (core.video_access.storage_countdown)
+  storage_countdown  an extra videos pack ended and the user has more videos than they may keep (core.video_access.storage_countdown)
 
   {% include "dashboard/_video_countdown.html" with ar=True %}
 {% endcomment %}
@@ -52,14 +52,14 @@
   {% endif %}
   <div class="vc__body">
     {% if ar %}
-    <p class="vc__title">انتهت مساحتك الإضافية، و{% if c == 1 %}فيديو واحد{% elif c == 2 %}فيديوهان{% elif c <= 10 %}{{ c }} فيديوهات{% else %}{{ c }} فيديو{% endif %} فوق الحد المسموح</p>
-    <p class="vc__text">جدّد المساحة قبل <span dir="ltr">{{ storage_countdown.delete_at|date:"j/n/Y" }}</span> وإلا ستُحذف أحدث الفيديوهات الزائدة نهائيًا. يمكنك أيضًا أن تختار بنفسك ما تحذفه من <a href="{% url 'arabic_upload_video' %}" class="underline">قائمة فيديوهاتك</a>. حتى ذلك الوقت تبقى كلها شغّالة، لكن لا يمكنك رفع جديد.</p>
+    <p class="vc__title">انتهت باقة الفيديوهات الإضافية، و{% if c == 1 %}فيديو واحد{% elif c == 2 %}فيديوهان{% elif c <= 10 %}{{ c }} فيديوهات{% else %}{{ c }} فيديو{% endif %} فوق العدد المسموح</p>
+    <p class="vc__text">جدّد الباقة قبل <span dir="ltr">{{ storage_countdown.delete_at|date:"j/n/Y" }}</span> وإلا ستُحذف أحدث الفيديوهات الزائدة نهائيًا. يمكنك أيضًا أن تختار بنفسك ما تحذفه من <a href="{% url 'arabic_upload_video' %}" class="underline">قائمة فيديوهاتك</a>. حتى ذلك الوقت تبقى كلها شغّالة، لكن لا يمكنك رفع جديد.</p>
     {% else %}
-    <p class="vc__title">Your extra storage has ended and {{ c }} video{{ c|pluralize }} no longer fit{{ c|pluralize:"s," }}</p>
+    <p class="vc__title">Your extra videos pack has ended and {% if c == 1 %}1 video is{% else %}{{ c }} videos are{% endif %} over your limit</p>
     <p class="vc__text">Renew before {{ storage_countdown.delete_at|date:"j M Y" }}, or your newest videos over the limit are deleted for good. You can also choose what to delete yourself in <a href="{% url 'upload_video' %}" class="underline">your videos</a>. Until then everything keeps playing, but you cannot upload more.</p>
     {% endif %}
     <div class="vc__bar" aria-hidden="true"><span style="width: {{ storage_countdown.left_pct }}%;"></span></div>
   </div>
-  <a href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}{% if storage_countdown.pack.status == 'paid' %}?renew={{ storage_countdown.pack.pk|stringformat:'d' }}{% endif %}" class="btn-primary btn-sm vc__cta">{% if ar %}جدّد المساحة · {% price 'storage_10gb' %} جنيه{% else %}Renew storage · {% price 'storage_10gb' %} EGP{% endif %}</a>
+  <a href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}{% if storage_countdown.pack.status == 'paid' %}?renew={{ storage_countdown.pack.pk|stringformat:'d' }}{% endif %}" class="btn-primary btn-sm vc__cta">{% if ar %}جدّد 10 فيديوهات · {% price 'storage_10gb' %} جنيه{% else %}Renew 10 videos · {% price 'storage_10gb' %} EGP{% endif %}</a>
 </section>
 {% endwith %}{% endif %}

@@ -5,8 +5,9 @@
   ``settings.VIDEO_RETENTION_DAYS`` days, and renewing (annual) inside that time brings them back.
 * Countdown over: ``purge_expired`` deletes them for good.
 
-Extra storage (``StoragePack``) is its own yearly subscription. When a pack ends and the videos no
-longer fit, everything keeps playing but nothing new can be uploaded, and the same countdown runs.
+Uploads are counted in videos (``CustomUser.video_quota``). An extra pack (``StoragePack``) is its
+own yearly subscription. When a pack ends and the user has more videos than they may keep,
+everything keeps playing but nothing new can be uploaded, and the same countdown runs.
 Then ``purge_overflow`` deletes the newest videos until the rest fits.
 """
 
@@ -112,15 +113,9 @@ def _ended_packs(user):
 
 
 def _over(videos, allowed):
-    """The newest videos that have to go for the rest to fit in ``allowed`` bytes."""
-    used = sum(v.size_bytes or 0 for v in videos)
-    extra = []
-    for v in sorted(videos, key=lambda v: (v.created_at, v.pk), reverse=True):
-        if used <= allowed:
-            break
-        extra.append(v)
-        used -= v.size_bytes or 0
-    return extra
+    """The newest videos that have to go for the user to keep at most ``allowed``."""
+    newest_first = sorted(videos, key=lambda v: (v.created_at, v.pk), reverse=True)
+    return newest_first[:max(0, len(newest_first) - allowed)]
 
 
 def _ready_videos(user):
@@ -134,15 +129,15 @@ def storage_countdown(user):
     ended, _ = _ended_packs(user)
     if not ended:
         return None
-    quota, videos = user.storage_quota_bytes, _ready_videos(user)
+    quota, videos = user.video_quota, _ready_videos(user)
     extra = _over(videos, quota)
     if not extra:
         return None
-    used = sum(v.size_bytes or 0 for v in videos)
+    used = len(videos)
     # Packs leave the grace period one by one; the first that no longer fits sets the date.
-    allowed, pack = quota + sum(p.size_bytes for p in ended), ended[-1]
+    allowed, pack = quota + sum(p.video_count for p in ended), ended[-1]
     for p in ended:
-        allowed -= p.size_bytes
+        allowed -= p.video_count
         if used > allowed:
             pack = p
             break
@@ -152,7 +147,7 @@ def storage_countdown(user):
     return {
         'days_left': days_left, 'total_days': total, 'delete_at': delete_at, 'count': len(extra),
         'left_pct': min(100, round(100 * days_left / total)) if total else 0, 'urgent': days_left <= 14,
-        'pack': pack, 'video_ids': {v.pk for v in extra}, 'over_bytes': used - quota,
+        'pack': pack, 'video_ids': {v.pk for v in extra}, 'over_count': used - quota,
     }
 
 
@@ -173,7 +168,7 @@ def purge_overflow(dry_run=False):
         waiting, over = _ended_packs(user)
         if not over or not user.has_active_annual_plan:
             continue
-        allowed = user.storage_quota_bytes + sum(p.size_bytes for p in waiting)
+        allowed = user.video_quota + sum(p.video_count for p in waiting)
         for video in _over(_ready_videos(user), allowed):
             if dry_run:
                 deleted += 1

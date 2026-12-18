@@ -205,7 +205,7 @@ def _approve_storage(receipt, by):
     with transaction.atomic():
         _decide(receipt, by, 'verified', None)
         if pack is None:
-            pack = StoragePack(user=receipt.user, size_bytes=_storage_bytes(), amount=receipt.amount_expected)
+            pack = StoragePack(user=receipt.user, video_count=_pack_videos(), amount=receipt.amount_expected)
         if pack.status != 'paid':
             pack.activate()   # keeps its first start date, so a mistaken rejection costs the user nothing
         if receipt.storage_pack_id != pack.pk:
@@ -213,13 +213,13 @@ def _approve_storage(receipt, by):
             receipt.save(update_fields=['storage_pack'])
 
 
-def _storage_bytes():
+def _pack_videos():
     from payments import pricing
-    return pricing.STORAGE_PACK_BYTES
+    return pricing.STORAGE_PACK_VIDEOS
 
 
 def _reject_storage(receipt, by, reason):
-    """The space goes; the plan and the portfolio stay as they are."""
+    """The extra videos go; the plan and the portfolio stay as they are."""
     with transaction.atomic():
         _decide(receipt, by, 'rejected', reason or None)
         if receipt.storage_pack and receipt.storage_pack.status == 'paid':

@@ -3,8 +3,8 @@ The whole "Upload a video" page body, shared by upload_video.html and arabic_upl
 (is_arabic_page picks the language). Behaviour: static/js/video_upload.js + video_prepare.js, which find
 their elements by the vu-* ids and data-vu-* attributes below: keep those when changing the markup.
 
-Layout: on wide screens the uploader and the video list sit in the main column, storage in a side column. On phones the columns dissolve (display: contents) and `order` puts the
-uploader first, then storage, the list, and the explanation last.
+Layout: on wide screens the uploader and the video list sit in the main column, the video count in a side column. On phones the columns dissolve (display: contents) and `order` puts the
+uploader first, then the count, then the list.
 {% endcomment %}
 {% with ar=is_arabic_page %}
 <div class="dash vu-page mx-auto w-full max-w-5xl px-4 sm:px-6 pt-7 sm:pt-10 pb-20"
@@ -15,7 +15,8 @@ uploader first, then storage, the list, and the explanation last.
      data-attach-url="{% url 'attach_video' video_id=0 %}"
      data-delete-url="{% url 'delete_video' video_id=0 %}"
      data-csrf="{{ csrf_token }}"
-     data-free-bytes="{{ storage_free|stringformat:'d' }}"
+     data-videos-left="{{ videos_left|stringformat:'d' }}"
+     data-max-bytes="{{ max_upload_bytes|stringformat:'d' }}"
      data-max-seconds="{{ max_duration_seconds|stringformat:'d' }}"
      data-mediabunny="{% static 'js/vendor/mediabunny-1.66.8.min.js' %}"
      data-aac-encoder="{% static 'js/vendor/mediabunny-aac-encoder-1.66.8.min.js' %}">
@@ -31,7 +32,7 @@ uploader first, then storage, the list, and the explanation last.
     "cancelled": "تم إلغاء الرفع.", "deleteLabel": "حذف", "deleteSure": "تأكيد الحذف النهائي؟",
     "errType": "هذا الملف لا يبدو فيديو. من فضلك اختر ملف فيديو.", "errEmpty": "يبدو أن هذا الملف فارغ.",
     "errCodec": "متصفحك لا يستطيع قراءة هذا الفيديو. صدّره من برنامج المونتاج بصيغة MP4 (H.264) ثم حاول مرة أخرى.",
-    "errLong": "مدة الفيديو أطول من المسموح (ساعة واحدة).", "errQuota": "المساحة المتبقية لا تكفي لهذا الفيديو. احذف فيديو آخر أو زوّد مساحتك.",
+    "errLong": "مدة الفيديو أطول من المسموح ({{ max_minutes }} دقيقة).", "errQuota": "استخدمت كل رصيد الفيديوهات. احذف فيديو أو زوّد 10 فيديوهات.",
     "errDisk": "لا توجد مساحة فارغة كافية على جهازك لتجهيز الفيديو.",
     "errNetwork": "انقطع الاتصال. من فضلك حاول مرة أخرى.", "errGeneric": "حدث خطأ من جهتنا. من فضلك حاول مرة أخرى."
   }</script>
@@ -46,7 +47,7 @@ uploader first, then storage, the list, and the explanation last.
     "cancelled": "Upload cancelled.", "deleteLabel": "Delete", "deleteSure": "Delete for good?",
     "errType": "That does not look like a video file. Please choose a video.", "errEmpty": "That file looks empty.",
     "errCodec": "Your browser cannot read this video. Export it from your editing software as MP4 (H.264) and try again.",
-    "errLong": "This video is longer than the one hour limit.", "errQuota": "There is not enough space left for this video. Delete another one or add more storage.",
+    "errLong": "This video is longer than the {{ max_minutes }} minute limit.", "errQuota": "You have used all your videos. Delete one or add 10 more.",
     "errDisk": "Your device does not have enough free space to prepare this video.",
     "errNetwork": "We lost the connection. Please try again.", "errGeneric": "Something went wrong on our side. Please try again."
   }</script>
@@ -71,13 +72,13 @@ uploader first, then storage, the list, and the explanation last.
       <p class="vu-eyebrow">{% if ar %}الباقة السنوية{% else %}Annual plan{% endif %}</p>
       <h2 id="locked-title" class="vu-locked__title vu-display">{% if plan_state == 'monthly' %}{% if ar %}رقِّ إلى السنوي لترفع فيديوهاتك{% else %}Upgrade to annual to upload your videos{% endif %}{% else %}{% if ar %}رفع الفيديوهات متاح في الباقة السنوية{% else %}Video uploads come with the annual plan{% endif %}{% endif %}</h2>
       <p class="vu-locked__text">
-        {% if plan_state == 'monthly' %}{% if ar %}أنت على الباقة الشهرية. مع الباقة السنوية تحصل على <bdi dir="ltr">{{ plan_storage_label }}</bdi> لفيديوهاتك، والأيام المتبقية من اشتراكك الحالي تُضاف إلى السنة الجديدة.{% else %}You are on the monthly plan. The annual plan gives you {{ plan_storage_label }} for your videos, and the days left on your current plan are added to the new year.{% endif %}
-        {% else %}{% if ar %}احصل على <bdi dir="ltr">{{ plan_storage_label }}</bdi> لفيديوهاتك. يمكنك دائمًا إضافة روابط يوتيوب أو درايف أو فيميو من محرر المعرض.{% else %}Get {{ plan_storage_label }} for your videos. You can still add YouTube, Drive or Vimeo links in the portfolio editor.{% endif %}{% endif %}
+        {% if plan_state == 'monthly' %}{% if ar %}أنت على الباقة الشهرية. مع الباقة السنوية ترفع حتى {{ plan_videos }} فيديوهات على معرضك، والأيام المتبقية من اشتراكك الحالي تُضاف إلى السنة الجديدة.{% else %}You are on the monthly plan. The annual plan lets you upload up to {{ plan_videos }} videos to your portfolio, and the days left on your current plan are added to the new year.{% endif %}
+        {% else %}{% if ar %}ارفع حتى {{ plan_videos }} فيديوهات على معرضك. يمكنك دائمًا إضافة روابط يوتيوب أو درايف أو فيميو من محرر المعرض.{% else %}Upload up to {{ plan_videos }} videos to your portfolio. You can still add YouTube, Drive or Vimeo links in the portfolio editor.{% endif %}{% endif %}
       </p>
       <ul class="vu-checks">
-        <li><i data-lucide="check"></i><span>{% if ar %}مساحة <bdi dir="ltr">{{ plan_storage_label }}</bdi> لفيديوهاتك{% else %}{{ plan_storage_label }} of space for your videos{% endif %}</span></li>
+        <li><i data-lucide="check"></i><span>{% if ar %}{{ plan_videos }} فيديوهات، كل فيديو حتى {{ max_minutes }} دقيقة{% else %}{{ plan_videos }} videos, each up to {{ max_minutes }} minutes{% endif %}</span></li>
         <li><i data-lucide="check"></i><span>{% if ar %}تعمل في معرضك بجودة حتى 1080p، بدون إعلانات{% else %}They play on your portfolio in up to 1080p, with no ads{% endif %}</span></li>
-        <li><i data-lucide="check"></i><span>{% if ar %}أضف 10 جيجابايت في أي وقت مقابل {% price 'storage_10gb' %} جنيه في السنة{% else %}Add 10 GB more any time for {% price 'storage_10gb' %} EGP a year{% endif %}</span></li>
+        <li><i data-lucide="check"></i><span>{% if ar %}أضف 10 فيديوهات في أي وقت مقابل {% price 'storage_10gb' %} جنيه في السنة{% else %}Add 10 more videos any time for {% price 'storage_10gb' %} EGP a year{% endif %}</span></li>
       </ul>
     </div>
     <div class="vu-locked__cta">
@@ -110,6 +111,13 @@ uploader first, then storage, the list, and the explanation last.
       <section class="sf-card vu-uploader vu-o1" aria-labelledby="upload-title">
         <h2 id="upload-title" class="sr-only">{% if ar %}رفع جديد{% else %}New upload{% endif %}</h2>
 
+        {% if videos_left == 0 %}
+        <div class="vu-alert vu-alert--info mb-4" id="vu-full">
+          <i data-lucide="info"></i>
+          <span>{% if ar %}استخدمت كل الفيديوهات المتاحة لك ({{ video_quota }}). احذف فيديو من القائمة لترفع غيره، أو زوّد 10 فيديوهات.{% else %}You have used all {{ video_quota }} of your videos. Delete one from your list to upload another, or add 10 more.{% endif %}</span>
+        </div>
+        {% endif %}
+
         <div id="vu-error" class="vu-alert vu-alert--error mb-4" role="alert" hidden>
           <i data-lucide="alert-triangle"></i><span id="vu-error-text"></span>
         </div>
@@ -126,7 +134,7 @@ uploader first, then storage, the list, and the explanation last.
               <span class="vu-btn vu-dropzone__btn">{% if ar %}اختر ملفًا{% else %}Choose a file{% endif %}</span>
               <span class="vu-facts" id="vu-drop-facts">
                 <span>{% if ar %}يقبل MP4 و MOV ومعظم الصيغ{% else %}MP4, MOV and most formats{% endif %}</span>
-                <span>{% if ar %}حتى ساعة{% else %}Up to 1 hour{% endif %}</span>
+                <span>{% if ar %}حتى {{ max_minutes }} دقيقة{% else %}Up to {{ max_minutes }} minutes{% endif %}</span>
                 <span>{% if ar %}يعمل بجودة 1080p{% else %}Plays in 1080p{% endif %}</span>
               </span>
             </span>
@@ -206,28 +214,28 @@ uploader first, then storage, the list, and the explanation last.
     </div>
 
     <aside class="vu-col vu-col--side">
-      <!-- Storage -->
+      <!-- How many videos are left -->
       <section class="sf-card vu-storage vu-o2" aria-labelledby="storage-title">
         <div class="vu-storage__head">
-          <h2 id="storage-title" class="vu-side-title">{% if ar %}المساحة{% else %}Storage{% endif %}</h2>
-          <span class="vu-storage__of" dir="ltr">{{ storage_used_label }} / {{ storage_quota_label }}</span>
+          <h2 id="storage-title" class="vu-side-title">{% if ar %}الفيديوهات{% else %}Your uploads{% endif %}</h2>
+          <span class="vu-storage__of" dir="ltr">{{ videos_used }} / {{ video_quota }}</span>
         </div>
-        <p class="vu-storage__free"><span class="sf-num" dir="ltr">{{ storage_free_label }}</span> {% if ar %}متاحة{% else %}free{% endif %}</p>
-        <div class="vu-meter {% if storage_used_pct >= 97 %}is-full{% elif storage_used_pct >= 85 %}is-high{% endif %}" aria-hidden="true"><span style="width: {{ storage_used_pct }}%;"></span></div>
+        <p class="vu-storage__free"><span class="sf-num" dir="ltr">{{ videos_left }}</span> {% if ar %}متبقية{% else %}left{% endif %}</p>
+        <div class="vu-meter {% if videos_left == 0 %}is-full{% elif videos_used_pct >= 80 %}is-high{% endif %}" aria-hidden="true"><span style="width: {{ videos_used_pct }}%;"></span></div>
         {% if storage_packs %}
         <ul class="vu-packs">
           {% for pack in storage_packs %}
           <li>
-            <span>{% if ar %}+10 جيجابايت · {% if pack.ended %}انتهت في{% elif pack.upcoming %}تبدأ في{% else %}حتى{% endif %} <bdi dir="ltr">{% if pack.upcoming %}{{ pack.starts_at|date:"j/n/Y" }}{% else %}{{ pack.expires_at|date:"j/n/Y" }}{% endif %}</bdi>{% else %}+10 GB · {% if pack.ended %}ended{% elif pack.upcoming %}starts{% else %}until{% endif %} {% if pack.upcoming %}{{ pack.starts_at|date:"j M Y" }}{% else %}{{ pack.expires_at|date:"j M Y" }}{% endif %}{% endif %}</span>
+            <span>{% if ar %}{{ pack.video_count }} فيديوهات إضافية · {% if pack.ended %}انتهت في{% elif pack.upcoming %}تبدأ في{% else %}حتى{% endif %} <bdi dir="ltr">{% if pack.upcoming %}{{ pack.starts_at|date:"j/n/Y" }}{% else %}{{ pack.expires_at|date:"j/n/Y" }}{% endif %}</bdi>{% else %}+{{ pack.video_count }} videos · {% if pack.ended %}ended{% elif pack.upcoming %}starts{% else %}until{% endif %} {% if pack.upcoming %}{{ pack.starts_at|date:"j M Y" }}{% else %}{{ pack.expires_at|date:"j M Y" }}{% endif %}{% endif %}</span>
             {% if pack.can_renew %}<a href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}?renew={{ pack.pk|stringformat:'d' }}">{% if ar %}جدّد سنة{% else %}Renew{% endif %}</a>{% elif pack.renewed %}<b>{% if ar %}تم التجديد{% else %}Renewed{% endif %}</b>{% endif %}
           </li>
           {% endfor %}
         </ul>
         {% endif %}
         <div class="vu-more">
-          <p class="vu-more__title">{% if ar %}محتاج مساحة أكبر؟{% else %}Need more room?{% endif %}</p>
-          <p class="vu-more__text">{% if ar %}زوّد 10 جيجابايت مقابل {% price 'storage_10gb' %} جنيه في السنة، فوق مساحة باقتك. يمكنك شراؤها أكثر من مرة.{% else %}Add 10 GB for {% price 'storage_10gb' %} EGP a year, on top of your plan. You can add it more than once.{% endif %}</p>
-          <a id="vu-buy-storage" href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}" class="vu-btn vu-btn--quiet vu-btn--block"><i data-lucide="plus"></i>{% if ar %}زوّد 10 جيجابايت{% else %}Add 10 GB{% endif %}</a>
+          <p class="vu-more__title">{% if ar %}محتاج فيديوهات أكثر؟{% else %}Need more videos?{% endif %}</p>
+          <p class="vu-more__text">{% if ar %}زوّد 10 فيديوهات مقابل {% price 'storage_10gb' %} جنيه في السنة، فوق رصيد باقتك. يمكنك شراؤها أكثر من مرة.{% else %}Add 10 more videos for {% price 'storage_10gb' %} EGP a year, on top of your plan. You can add them more than once.{% endif %}</p>
+          <a id="vu-buy-storage" href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}" class="vu-btn vu-btn--quiet vu-btn--block"><i data-lucide="plus"></i>{% if ar %}زوّد 10 فيديوهات{% else %}Add 10 videos{% endif %}</a>
         </div>
       </section>
     </aside>

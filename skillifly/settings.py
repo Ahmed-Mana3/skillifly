@@ -490,10 +490,10 @@ CLOUDFLARE_STREAM_API_TOKEN = os.environ.get("CLOUDFLARE_STREAM_API_TOKEN", "")
 CLOUDFLARE_STREAM_WEBHOOK_SECRET = os.environ.get("CLOUDFLARE_STREAM_WEBHOOK_SECRET", "")
 
 # Per-file ceiling enforced in the browser *and* re-checked server-side, so a
-# hand-crafted request cannot bypass it.
-VIDEO_MAX_UPLOAD_BYTES = int(os.environ.get("VIDEO_MAX_UPLOAD_BYTES", str(2 * 1024 * 1024 * 1024)))
-# Longest clip Cloudflare will keep for an upload, in seconds.
-VIDEO_MAX_DURATION_SECONDS = int(os.environ.get("VIDEO_MAX_DURATION_SECONDS", "3600"))
+# hand-crafted request cannot bypass it. The browser compresses each upload to fit it.
+VIDEO_MAX_UPLOAD_BYTES = int(os.environ.get("VIDEO_MAX_UPLOAD_BYTES", str(500 * 1024 * 1024)))
+# Longest video one upload may be, in seconds.
+VIDEO_MAX_DURATION_SECONDS = int(os.environ.get("VIDEO_MAX_DURATION_SECONDS", str(15 * 60)))
 
 # New uploads go to this private R2 bucket (core/r2_video.py). The browser PUTs the file with
 # signed links and visitors stream it with signed links, so the bucket is never public.
@@ -501,9 +501,9 @@ VIDEO_MAX_DURATION_SECONDS = int(os.environ.get("VIDEO_MAX_DURATION_SECONDS", "3
 R2_VIDEO_BUCKET = os.environ.get("R2_VIDEO_BUCKET", "")
 R2_ENDPOINT_URL = os.environ.get("R2_ENDPOINT_URL", "") or f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
 
-# Uploading is part of the annual plan only. Extra space (Profile.storage_addon_bytes) is added
-# on top while the plan runs. See CustomUser.storage_quota_bytes.
-VIDEO_STORAGE_ANNUAL_BYTES = int(os.environ.get("VIDEO_STORAGE_ANNUAL_BYTES", str(10 * 1024 * 1024 * 1024)))
+# Uploading is part of the annual plan only, and it is counted in videos, not bytes: this many
+# with the plan, plus each running StoragePack and Profile.extra_videos. See CustomUser.video_quota.
+VIDEO_ANNUAL_VIDEOS = int(os.environ.get("VIDEO_ANNUAL_VIDEOS", "10"))
 # Days a lapsed annual subscriber has to renew before their uploads are deleted.
 VIDEO_RETENTION_DAYS = int(os.environ.get("VIDEO_RETENTION_DAYS", "60"))
 # Vercel Cron sends this as "Authorization: Bearer ..." to the daily cleanup URL. Empty = the URL refuses everyone.

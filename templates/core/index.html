@@ -50,7 +50,7 @@
       "@type": "FAQPage",
       "mainEntity": [
         { "@type": "Question", "name": "Is Skillifly really free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. You can build, customize and preview your whole portfolio for free with no card. You only pay when you want to publish it on a public link." } },
-        { "@type": "Question", "name": "Can I upload videos or only use links?", "acceptedAnswer": { "@type": "Answer", "text": "Both. Paste a YouTube or Vimeo link on any plan, or upload your video files directly to Skillifly with the annual plan, which includes 10 GB." } },
+        { "@type": "Question", "name": "Can I upload videos or only use links?", "acceptedAnswer": { "@type": "Answer", "text": "Both. Paste a YouTube or Vimeo link on any plan, or upload your video files directly to Skillifly with the annual plan, which includes 10 videos." } },
         { "@type": "Question", "name": "What happens if my plan ends?", "acceptedAnswer": { "@type": "Answer", "text": "Your portfolio switches to private until you renew, then it is back on the same link. Videos you uploaded to Skillifly are kept for 60 days after the annual plan ends, then deleted." } },
         { "@type": "Question", "name": "Can I use my own domain?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. On Pro you can connect your own domain, with SSL included." } }
       ]
@@ -584,7 +584,7 @@
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>Custom domain with SSL</span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>SEO settings</span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>Skillifly AI assistant</span></li>
-          <li id="pro-storage"><span class="lp-feat-on">{% include "core/landing/_icon.html" with i="check" %}</span><span class="lp-feat-off">{% include "core/landing/_icon.html" with i="x" %}</span><span>10 GB of video storage <em class="lp-new">New</em></span></li>
+          <li id="pro-storage"><span class="lp-feat-on">{% include "core/landing/_icon.html" with i="check" %}</span><span class="lp-feat-off">{% include "core/landing/_icon.html" with i="x" %}</span><span>Upload 10 videos <em class="lp-new">New</em></span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>Early access to new themes &amp; priority support</span></li>
         </ul>
         <a href="{% url 'manual_payment' 'pro_annual' %}" id="pro-cta"
@@ -623,11 +623,11 @@
       </details>
       <details>
         <summary>What do I get with Pro?<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>
-        <div>Your live public portfolio at skillifly.cloud/you, visitor analytics, your own custom domain with SSL, SEO settings, the Skillifly AI assistant, early access to new themes and priority support. The annual plan adds 10 GB of video storage, and you can add 10 GB more for {% price 'storage_10gb' %} EGP a year.</div>
+        <div>Your live public portfolio at skillifly.cloud/you, visitor analytics, your own custom domain with SSL, SEO settings, the Skillifly AI assistant, early access to new themes and priority support. The annual plan lets you upload 10 videos, and you can add 10 more for {% price 'storage_10gb' %} EGP a year.</div>
       </details>
       <details>
         <summary>Can I upload videos, or only use links?<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>
-        <div>Both. Paste a YouTube or Vimeo link on any plan, or upload your video files directly to Skillifly with the annual plan, which includes 10 GB. Reels and long-form videos each get their own page.</div>
+        <div>Both. Paste a YouTube or Vimeo link on any plan, or upload your video files directly to Skillifly with the annual plan, which includes 10 videos. Reels and long-form videos each get their own page.</div>
       </details>
       <details>
         <summary>Can I change my theme later?<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>

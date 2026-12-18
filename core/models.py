@@ -40,9 +40,9 @@ class CustomUser(AbstractUser):
         return bool(ends_at and ends_at > timezone.now())
 
     @property
-    def storage_quota_bytes(self):
-        """Total video storage allowance: the annual plan's space, the storage packs running now,
-        and anything an admin granted by hand (``Profile.storage_addon_bytes``)."""
+    def video_quota(self):
+        """How many videos this user may keep uploaded: the annual plan's own, the packs running now,
+        and any an admin granted by hand (``Profile.extra_videos``). 0 without an annual plan."""
         from django.conf import settings
         from django.db.models import Sum
         from django.utils import timezone
@@ -50,37 +50,29 @@ class CustomUser(AbstractUser):
             return 0
         now = timezone.now()
         packs = self.storage_packs.filter(
-            status='paid', starts_at__lte=now, expires_at__gt=now).aggregate(s=Sum('size_bytes'))['s'] or 0
-        granted = getattr(getattr(self, 'profile', None), 'storage_addon_bytes', 0) or 0
-        return settings.VIDEO_STORAGE_ANNUAL_BYTES + packs + granted
+            status='paid', starts_at__lte=now, expires_at__gt=now).aggregate(n=Sum('video_count'))['n'] or 0
+        granted = getattr(getattr(self, 'profile', None), 'extra_videos', 0) or 0
+        return settings.VIDEO_ANNUAL_VIDEOS + packs + granted
+
+    @property
+    def videos_used(self):
+        """Uploads that are live or in flight. Counted from the Video rows, so it never drifts;
+        a failed upload stops counting at once."""
+        return Video.objects.filter(
+            user=self, storage='r2', status__in=('pending', 'processing', 'ready')).count()
+
+    @property
+    def videos_left(self):
+        return max(0, self.video_quota - self.videos_used)
 
     @property
     def storage_used_bytes(self):
-        """Bytes reserved by uploads that are live or in flight.
-
-        Derived from the Video rows rather than a running counter so it can
-        never drift out of sync with the database. Failed uploads stop
-        counting so the space is released.
-        """
+        """Bytes the user's uploads take (shown to admins; the limit itself is a count)."""
         from django.db.models import Sum
         total = Video.objects.filter(
             user=self, status__in=('pending', 'processing', 'ready')
         ).aggregate(total=Sum('size_bytes'))['total']
         return total or 0
-
-    @property
-    def storage_free_bytes(self):
-        return max(0, self.storage_quota_bytes - self.storage_used_bytes)
-
-    def has_storage_room_for(self, size_bytes):
-        """Can this user store another ``size_bytes`` of video?"""
-        try:
-            size_bytes = int(size_bytes)
-        except (TypeError, ValueError):
-            return False
-        if size_bytes <= 0:
-            return False
-        return self.storage_free_bytes >= size_bytes
 
 # 1b. User Account Type (kept separate from CustomUser so auth data stays clean)
 class UserAccount(models.Model):
@@ -215,12 +207,15 @@ class Profile(models.Model):
     section_names = models.JSONField(blank=True, default=dict, help_text="Map of section key -> custom display name(s) shown on the portfolio")
     theme_settings = models.JSONField(blank=True, default=dict, help_text="Per-theme appearance overrides, e.g. {'background': '#0A0E27'}. Only honoured by themes listed in core.theme_colors.BACKGROUND_ENABLED_THEMES.")
 
-    # Video storage add-on. The base allowance comes from the user's plan tier
-    # (see CustomUser.storage_quota_bytes) and bought space is a StoragePack; this is
-    # extra space granted by hand in the admin.
+    # Uploads are counted in videos (CustomUser.video_quota): the plan's own, bought packs
+    # (StoragePack) and this, granted by hand in the admin.
+    extra_videos = models.PositiveSmallIntegerField(
+        default=0,
+        help_text="Extra uploaded videos granted by hand, on top of the annual plan and bought packs.",
+    )
     storage_addon_bytes = models.BigIntegerField(
         default=0,
-        help_text="Extra video storage in bytes granted by purchased storage add-ons.",
+        help_text="No longer used: uploads are now counted in videos (see extra_videos).",
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -554,18 +549,19 @@ class UserPayment(models.Model):
         return None
         
 class StoragePack(models.Model):
-    """10 GB of extra video storage an annual subscriber bought for a year.
+    """10 extra uploaded videos an annual subscriber bought for a year.
 
     Kept apart from UserPayment on purpose: the app reads a user's latest UserPayment as their
-    plan, so a storage purchase stored there would switch their portfolio off.
-    When a pack ends, videos over the remaining space are deleted after VIDEO_RETENTION_DAYS
-    (core/video_access.py) unless the user renews.
+    plan, so a purchase stored there would switch their portfolio off.
+    When a pack ends, the newest videos over the remaining count are deleted after
+    VIDEO_RETENTION_DAYS (core/video_access.py) unless the user renews.
     """
     STATUS_CHOICES = [('pending', 'Pending'), ('paid', 'Paid'), ('rejected', 'Rejected')]
     DAYS = 365
 
     user = models.ForeignKey(CustomUser, null=True, on_delete=models.SET_NULL, related_name='storage_packs')
-    size_bytes = models.BigIntegerField()
+    video_count = models.PositiveSmallIntegerField(default=10)
+    size_bytes = models.BigIntegerField(null=True, blank=True, help_text="Only on packs sold as 10 GB, before 2026-12-18.")
     amount = models.DecimalField(max_digits=8, decimal_places=2)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     renews = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='renewals')
@@ -578,7 +574,7 @@ class StoragePack(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"{self.user} - {self.size_bytes // 1024 ** 3} GB - {self.status}"
+        return f"{self.user} - {self.video_count} videos - {self.status}"
 
     @property
     def is_active(self):

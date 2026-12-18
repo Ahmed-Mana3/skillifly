@@ -1,16 +1,16 @@
-"""Extra storage: who can buy it, both checkouts, what it adds, and what happens when it ends."""
+"""Extra videos (10 per pack): who can buy them, both checkouts, what they add, and what happens when a pack ends."""
 from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from core import r2_video, receipts, revenue_report, video_access
 from core.models import ManualPayment, Profile, StoragePack, UserPayment, Video
-from core.test_r2_video import GB, R2, FakeR2, add_video, annual_user
+from core.test_r2_video import R2, FakeR2, add_video, annual_user
 from core.testing_helpers import TempMediaMixin, give_payment, make_editor, png_bytes
 from payments import pricing
 
@@ -24,11 +24,12 @@ def give_pack(user, ended_days_ago=None, **kw):
     now = timezone.now()
     start = now - days(10) if ended_days_ago is None else now - days(365 + ended_days_ago)
     return StoragePack.objects.create(**{**dict(
-        user=user, size_bytes=10 * GB, amount=250, status='paid', starts_at=start, expires_at=start + days(365)), **kw})
+        user=user, video_count=10, amount=250, status='paid', starts_at=start, expires_at=start + days(365)), **kw})
 
 
-def sized(user, gb, days_old, **kw):
-    v = add_video(user, size_bytes=int(gb * GB), **kw)
+def clip(user, days_old, **kw):
+    """One uploaded video, ``days_old`` days old."""
+    v = add_video(user, **kw)
     Video.objects.filter(pk=v.pk).update(created_at=timezone.now() - days(days_old))
     v.refresh_from_db()
     return v
@@ -49,10 +50,10 @@ class PriceTests(TestCase):
 
     def test_pages_show_them_with_the_storage_feature(self):
         for name, texts in {
-            'payment': ('799', 'Save 389 EGP', '10 GB of video storage', 'New', '250 EGP a year'),
-            'arabic_payment': ('799', 'وفّر 389 جنيهًا', '10 جيجابايت مساحة تخزين للفيديو', 'جديد', '250 جنيه في السنة'),
-            'index': ('799', 'Save 389 EGP', 'about 67 EGP a month', '10 GB of video storage'),
-            'arabic_landing': ('799', 'وفّر 389 جنيهًا', 'حوالي 67 جنيهًا', '10 جيجابايت مساحة تخزين للفيديو'),
+            'payment': ('799', 'Save 389 EGP', 'Upload 10 videos', 'New', 'Add 10 more videos', '250 EGP a year'),
+            'arabic_payment': ('799', 'وفّر 389 جنيهًا', 'ارفع 10 فيديوهات', 'جديد', 'زوّد 10 فيديوهات', '250 جنيه في السنة'),
+            'index': ('799', 'Save 389 EGP', 'about 67 EGP a month', 'Upload 10 videos'),
+            'arabic_landing': ('799', 'وفّر 389 جنيهًا', 'حوالي 67 جنيهًا', 'ارفع 10 فيديوهات'),
         }.items():
             self.client.cookies['skillifly_lang'] = 'ar' if name.startswith('arabic') else 'en'
             response = self.client.get(reverse(name))
@@ -82,12 +83,12 @@ class QuotaTests(TestCase):
         give_pack(user, ended_days_ago=1)
         give_pack(user, status='pending', starts_at=None, expires_at=None)
         give_pack(user, starts_at=timezone.now() + days(5), expires_at=timezone.now() + days(370))
-        self.assertEqual(user.storage_quota_bytes, 30 * GB)
+        self.assertEqual(user.video_quota, 30)
 
     def test_nothing_without_the_annual_plan(self):
         user = annual_user(ended_days_ago=2)
         give_pack(user)
-        self.assertEqual(user.storage_quota_bytes, 0)
+        self.assertEqual(user.video_quota, 0)
 
     def test_buying_storage_never_touches_the_plan_or_the_portfolio(self):
         user = annual_user()
@@ -116,7 +117,7 @@ class BuyTests(TempMediaMixin, TestCase):
             self.receipt()
         self.assertEqual((StoragePack.objects.count(), ManualPayment.objects.count()), (0, 0))
 
-    def test_receipt_adds_ten_gigabytes_for_a_year(self):
+    def test_receipt_adds_ten_videos_for_a_year(self):
         user = annual_user()
         self.client.force_login(user)
         page = self.client.get(self.url)
@@ -125,7 +126,7 @@ class BuyTests(TempMediaMixin, TestCase):
         self.assertRedirects(self.receipt(), reverse('upload_video'), fetch_redirect_response=False)
         pack = StoragePack.objects.get()
         self.assertEqual((pack.status, pack.amount, (pack.expires_at - pack.starts_at).days), ('paid', 250, 365))
-        self.assertEqual(user.storage_quota_bytes, 20 * GB)
+        self.assertEqual(user.video_quota, 20)
         receipt = ManualPayment.objects.get()
         self.assertEqual((receipt.storage_pack, receipt.user_payment, receipt.amount_expected), (pack, None, 250))
 
@@ -141,7 +142,7 @@ class BuyTests(TempMediaMixin, TestCase):
         self.receipt(f'{self.url}?renew={old.pk}')
         new = StoragePack.objects.exclude(pk=old.pk).get()
         self.assertEqual((new.renews, new.starts_at, new.expires_at), (old, old.expires_at, old.expires_at + days(365)))
-        self.assertEqual(user.storage_quota_bytes, 20 * GB)   # not 30 while both are paid for
+        self.assertEqual(user.video_quota, 20)   # not 30 while both are paid for
         self.assertIsNone(video_access.renewable_pack(user, old.pk))
 
     def test_cannot_renew_someone_elses_or_a_fresh_pack(self):
@@ -158,7 +159,7 @@ class BuyTests(TempMediaMixin, TestCase):
             self.assertEqual(self.client.get('/ar/fawaterk/checkout/storage_10gb/').status_code, 200)
         self.assertEqual(create.call_args.kwargs['cart_total'], '250.00')
         pack = StoragePack.objects.get()
-        self.assertEqual((pack.status, user.storage_quota_bytes), ('pending', 10 * GB))
+        self.assertEqual((pack.status, pack.video_count, user.video_quota), ('pending', 10, 10))
         paid = {'data': {'payment_status': 'paid'}}
         with mock.patch('payments.views.fw_service.get_transaction_data', return_value=paid):
             self.assertRedirects(self.client.get('/ar/fawaterk/success/'), reverse('arabic_upload_video'), fetch_redirect_response=False)
@@ -171,70 +172,73 @@ class BuyTests(TempMediaMixin, TestCase):
             }, content_type='application/json')
         pack.refresh_from_db()
         self.assertEqual((pack.status, pack.expires_at, StoragePack.objects.count()), ('paid', first_end, 1))
-        self.assertEqual((user.storage_quota_bytes, UserPayment.objects.count()), (20 * GB, 1))
+        self.assertEqual((user.video_quota, UserPayment.objects.count()), (20, 1))
 
 
 @R2
+@override_settings(VIDEO_ANNUAL_VIDEOS=2)
 class ReceiptReviewTests(TempMediaMixin, TestCase):
     def setUp(self):
         self.user = annual_user()
         self.admin = make_editor('boss', is_superuser=True, is_staff=True)
-        self.pack = give_pack(self.user)
+        self.pack = give_pack(self.user, video_count=2)
         self.receipt = ManualPayment.objects.create(
             user=self.user, plan_type='storage_10gb', amount_expected=250, sender_identifier='010', status='verified',
             receipt_image='receipts/x.png', storage_pack=self.pack)
 
     def test_queue_shows_it_as_storage(self):
         row = receipts.annotate([self.receipt])[0]
-        self.assertEqual((row.plan_label, row.is_storage, row.plan_live), ('Extra 10 GB storage', True, True))
+        self.assertEqual((row.plan_label, row.is_storage, row.plan_live), ('Extra 10 videos', True, True))
         self.assertNotIn('No plan found for this receipt', [t for _, t in row.flags])
         self.client.force_login(self.admin)
-        self.assertContains(self.client.get(reverse('manage_receipts')), 'Reject and remove storage')
+        self.assertContains(self.client.get(reverse('manage_receipts')), 'Reject and remove the extra videos')
 
-    def test_reject_takes_the_space_but_not_the_plan(self):
+    def test_reject_takes_the_videos_but_not_the_plan(self):
         receipts.reject(self.receipt, self.admin, 'fake')
-        self.assertEqual(self.user.storage_quota_bytes, 10 * GB)
+        self.assertEqual(self.user.video_quota, 2)
         self.assertTrue(Profile.objects.get(user=self.user).is_public)
         self.assertTrue(self.user.has_active_annual_plan)
         receipts.approve(self.receipt, self.admin)
-        self.assertEqual(self.user.storage_quota_bytes, 20 * GB)
+        self.assertEqual(self.user.video_quota, 4)
         self.assertEqual(StoragePack.objects.count(), 1)
 
     def test_rejecting_gives_the_videos_the_full_grace_period(self):
-        sized(self.user, 9, 5)
-        sized(self.user, 9, 1)
+        for age in (5, 4, 1):
+            clip(self.user, age)
         receipts.reject(self.receipt, self.admin, 'fake')
         self.assertEqual(video_access.storage_countdown(self.user)['days_left'], 60)
         self.assertEqual(video_access.purge_overflow(), {'deleted': 0, 'failed': 0})
 
 
 @R2
+@override_settings(VIDEO_ANNUAL_VIDEOS=2)
 class EndOfPackTests(TestCase):
     def test_countdown_names_the_newest_videos_over_the_limit(self):
         user = long_annual()
-        give_pack(user, ended_days_ago=18)
-        keep = [sized(user, 4, 200), sized(user, 4, 100)]
-        go = [sized(user, 3, 50), sized(user, 5, 20)]
+        give_pack(user, ended_days_ago=18, video_count=2)
+        keep = [clip(user, 200), clip(user, 100)]
+        go = [clip(user, 50), clip(user, 20)]
         c = video_access.storage_countdown(user)
-        self.assertEqual((c['days_left'], c['count'], c['video_ids']), (42, 2, {v.pk for v in go}))
+        self.assertEqual((c['days_left'], c['count'], c['video_ids'], c['over_count']), (42, 2, {v.pk for v in go}, 2))
         self.assertFalse(c['video_ids'] & {v.pk for v in keep})
-        self.assertFalse(user.has_storage_room_for(1))
+        self.assertEqual(user.videos_left, 0)
 
     def test_no_countdown_when_everything_fits_or_the_pack_was_renewed(self):
         small, renewed = long_annual('small'), long_annual('renewed')
-        give_pack(small, ended_days_ago=5)
-        sized(small, 9, 3)
-        old = give_pack(renewed, ended_days_ago=5)
-        give_pack(renewed, renews=old)
-        sized(renewed, 15, 3)
+        give_pack(small, ended_days_ago=5, video_count=2)
+        clip(small, 3), clip(small, 2)
+        old = give_pack(renewed, ended_days_ago=5, video_count=2)
+        give_pack(renewed, renews=old, video_count=2)
+        for age in (4, 3, 2, 1):
+            clip(renewed, age)
         for user in (small, renewed):
             self.assertIsNone(video_access.storage_countdown(user))
             self.assertEqual(video_access.purge_overflow(), {'deleted': 0, 'failed': 0})
 
     def test_after_sixty_days_only_the_excess_is_deleted(self):
         user = long_annual()
-        give_pack(user, ended_days_ago=61)
-        old, middle, new = sized(user, 6, 200), sized(user, 3, 100), sized(user, 5, 20)
+        give_pack(user, ended_days_ago=61, video_count=2)
+        old, middle, new = clip(user, 200), clip(user, 100), clip(user, 20)
         with mock.patch.object(r2_video, '_call', FakeR2()):
             self.assertEqual(video_access.purge_overflow(), {'deleted': 1, 'failed': 0})
             self.assertEqual(video_access.purge_overflow(), {'deleted': 0, 'failed': 0})
@@ -242,10 +246,10 @@ class EndOfPackTests(TestCase):
 
     def test_a_second_pack_still_in_its_grace_period_protects_its_share(self):
         user = long_annual()
-        give_pack(user, ended_days_ago=70)
-        give_pack(user, ended_days_ago=10)
-        kept = [sized(user, 9, 200), sized(user, 9, 100)]
-        sized(user, 9, 20)
+        give_pack(user, ended_days_ago=70, video_count=2)
+        give_pack(user, ended_days_ago=10, video_count=2)
+        kept = [clip(user, age) for age in (200, 150, 100, 50)]   # the plan's 2 + the pack still in grace
+        clip(user, 20)
         with mock.patch.object(r2_video, '_call', FakeR2()):
             self.assertEqual(video_access.purge_overflow()['deleted'], 1)
         self.assertEqual(set(Video.objects.values_list('pk', flat=True)), {v.pk for v in kept})
@@ -253,25 +257,27 @@ class EndOfPackTests(TestCase):
 
     def test_someone_back_after_months_gets_the_full_warning(self):
         user = annual_user(ended_days_ago=40)   # plan and storage both ended long ago
-        give_pack(user, ended_days_ago=80)
-        sized(user, 9, 100)
-        sized(user, 9, 90)
+        give_pack(user, ended_days_ago=80, video_count=2)
+        for age in (100, 95, 90):
+            clip(user, age)
         give_payment(user, plan_days=365)       # renews the plan today
         self.assertEqual(video_access.purge_overflow(), {'deleted': 0, 'failed': 0})
         self.assertEqual(video_access.storage_countdown(user)['days_left'], 60)
 
-    def test_space_taken_back_by_hand_never_deletes_anything(self):
+    def test_videos_taken_back_by_hand_never_delete_anything(self):
         user = long_annual()
-        sized(user, 15, 10)
+        for age in (12, 11, 10):
+            clip(user, age)
         self.assertIsNone(video_access.storage_countdown(user))
         self.assertEqual(video_access.purge_overflow(), {'deleted': 0, 'failed': 0})
 
     def test_videos_keep_playing_during_the_countdown(self):
         from core.models import Project
         user = long_annual()
-        give_pack(user, ended_days_ago=5)
+        give_pack(user, ended_days_ago=5, video_count=2)
         project = Project.objects.create(user=user, title='P', video_type='reel')
-        sized(user, 15, 3, project=project)
+        clip(user, 4), clip(user, 3)
+        clip(user, 2, project=project)
         self.assertContains(self.client.get('/sara/reels/'), 'X-Amz-Signature')
 
 
@@ -290,10 +296,10 @@ class PageTests(TestCase):
         self.assertContains(self.page(user, 'upload_video'), 'Upgrade to annual to upload your videos')
         self.assertContains(self.page(user, 'upload_video', True), 'أنت على الباقة الشهرية')
 
-    def test_annual_subscriber_sees_storage_and_the_new_label(self):
+    def test_annual_subscriber_sees_the_count_and_the_new_label(self):
         user = annual_user()
         page = self.page(user, 'dashboard')
-        self.assertContains(page, '10 GB of video storage')
+        self.assertContains(page, '0 of 10 videos uploaded')
         self.assertContains(page, '>New</span>')
         self.assertNotContains(page, 'id="annual-upsell"')
         self.assertContains(self.page(user, 'dashboard', True), '>جديد</span>')
@@ -308,8 +314,8 @@ class PageTests(TestCase):
     def test_countdown_and_renew_link(self):
         user = long_annual()
         pack = give_pack(user, ended_days_ago=18)
-        sized(user, 8, 100)
-        sized(user, 8, 10)
+        for age in range(100, 89, -1):   # 11 videos, one over the plan's 10
+            clip(user, age)
         for name in ('dashboard', 'upload_video'):
             for arabic in (False, True):
                 page = self.page(user, name, arabic)

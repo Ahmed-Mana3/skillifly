@@ -86,7 +86,7 @@ class UploadPageBrowserTests(TempMediaMixin, StaticLiveServerTestCase):
         add_video(user, films[2], title='Coffee Reel', size_bytes=42 * MB, duration_seconds=18)
         add_video(user, title='Showreel 2026 (raw)', size_bytes=1.2 * GB, duration_seconds=154, width=1920, height=1080)
         now = timezone.now()
-        StoragePack.objects.create(user=user, size_bytes=10 * GB, amount=250, status='paid',
+        StoragePack.objects.create(user=user, video_count=10, amount=250, status='paid',
                                    starts_at=now - timedelta(days=20), expires_at=now + timedelta(days=345))
         return user
 

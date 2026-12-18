@@ -34,7 +34,7 @@
       "inLanguage": "ar",
       "mainEntity": [
         { "@type": "Question", "name": "هل Skillifly مجاني فعلًا؟", "acceptedAnswer": { "@type": "Answer", "text": "نعم. يمكنك بناء معرضك بالكامل وتخصيصه ومعاينته مجانًا وبدون بطاقة. تدفع فقط عندما تريد نشره على رابط عام." } },
-        { "@type": "Question", "name": "هل أرفع الفيديوهات أم أستخدم الروابط فقط؟", "acceptedAnswer": { "@type": "Answer", "text": "كلاهما. الصق رابط YouTube أو Vimeo في أي باقة، أو ارفع ملفات الفيديو مباشرة إلى Skillifly مع الباقة السنوية التي تشمل 10 جيجابايت." } },
+        { "@type": "Question", "name": "هل أرفع الفيديوهات أم أستخدم الروابط فقط؟", "acceptedAnswer": { "@type": "Answer", "text": "كلاهما. الصق رابط YouTube أو Vimeo في أي باقة، أو ارفع ملفات الفيديو مباشرة إلى Skillifly مع الباقة السنوية التي تشمل 10 فيديوهات." } },
         { "@type": "Question", "name": "ماذا يحدث عند انتهاء اشتراكي؟", "acceptedAnswer": { "@type": "Answer", "text": "يتحول معرضك إلى خاص حتى تجدد، ثم يعود على نفس الرابط. الفيديوهات التي رفعتها إلى Skillifly تبقى محفوظة 60 يومًا بعد انتهاء الباقة السنوية، ثم تُحذف." } },
         { "@type": "Question", "name": "هل يمكنني استخدام نطاقي الخاص؟", "acceptedAnswer": { "@type": "Answer", "text": "نعم، مع Pro يمكنك ربط نطاقك الخاص مع شهادة SSL." } }
       ]
@@ -567,7 +567,7 @@
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>نطاق خاص مع SSL</span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>إعدادات SEO</span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>مساعد Skillifly AI</span></li>
-          <li id="pro-storage"><span class="lp-feat-on">{% include "core/landing/_icon.html" with i="check" %}</span><span class="lp-feat-off">{% include "core/landing/_icon.html" with i="x" %}</span><span>10 جيجابايت مساحة تخزين للفيديو <em class="lp-new">جديد</em></span></li>
+          <li id="pro-storage"><span class="lp-feat-on">{% include "core/landing/_icon.html" with i="check" %}</span><span class="lp-feat-off">{% include "core/landing/_icon.html" with i="x" %}</span><span>ارفع 10 فيديوهات <em class="lp-new">جديد</em></span></li>
           <li>{% include "core/landing/_icon.html" with i="check" %}<span>وصول مبكر للتصاميم الجديدة ودعم ذو أولوية</span></li>
         </ul>
         <a href="{% url 'arabic_manual_payment' 'pro_annual' %}" id="pro-cta"
@@ -606,11 +606,11 @@
       </details>
       <details>
         <summary>ماذا أحصل عليه مع Pro؟<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>
-        <div>معرضك المنشور على skillifly.cloud/you، وتحليلات الزوار، ونطاقك الخاص مع SSL، وإعدادات SEO، ومساعد Skillifly AI، ووصول مبكر للتصاميم الجديدة، ودعم ذو أولوية. وتضيف الباقة السنوية 10 جيجابايت لتخزين الفيديو، ويمكنك زيادة 10 جيجابايت أخرى مقابل {% price 'storage_10gb' %} جنيه في السنة.</div>
+        <div>معرضك المنشور على skillifly.cloud/you، وتحليلات الزوار، ونطاقك الخاص مع SSL، وإعدادات SEO، ومساعد Skillifly AI، ووصول مبكر للتصاميم الجديدة، ودعم ذو أولوية. وتتيح لك الباقة السنوية رفع 10 فيديوهات، ويمكنك زيادة 10 فيديوهات أخرى مقابل {% price 'storage_10gb' %} جنيه في السنة.</div>
       </details>
       <details>
         <summary>هل أرفع الفيديوهات أم أستخدم الروابط فقط؟<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>
-        <div>كلاهما. الصق رابط YouTube أو Vimeo في أي باقة، أو ارفع ملفات الفيديو مباشرة إلى Skillifly مع الباقة السنوية التي تشمل 10 جيجابايت. وتحصل الريلز والفيديوهات الطويلة على صفحات خاصة بها.</div>
+        <div>كلاهما. الصق رابط YouTube أو Vimeo في أي باقة، أو ارفع ملفات الفيديو مباشرة إلى Skillifly مع الباقة السنوية التي تشمل 10 فيديوهات. وتحصل الريلز والفيديوهات الطويلة على صفحات خاصة بها.</div>
       </details>
       <details>
         <summary>هل يمكنني تغيير التصميم لاحقًا؟<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>

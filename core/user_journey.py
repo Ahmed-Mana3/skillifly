@@ -351,14 +351,14 @@ def _payment_rows(user, now):
         rows.append(_ev(max(ends), 'payments', 'Plan ran out, portfolio went offline', tone='bad'))
 
     for s in StoragePack.objects.filter(user=user):
-        gb = f'{s.size_bytes // 1024 ** 3} GB of extra storage'
+        gb = f'{s.video_count} extra videos'
         if s.status == 'pending':
             rows.append(_ev(s.created_at, 'payments', f'Started a card checkout for {gb} ({_money(s.amount)} EGP)', 'Not completed', tone='warn'))
         else:
             rows.append(_ev(s.created_at, 'payments', f'Paid {_money(s.amount)} EGP for {gb}',
                             'Renewal' if s.renews_id else '', tone='good'))
             if s.expires_at and s.expires_at <= now and s.status == 'paid':
-                rows.append(_ev(s.expires_at, 'payments', 'Extra storage ran out', tone='bad'))
+                rows.append(_ev(s.expires_at, 'payments', 'Extra videos pack ran out', tone='bad'))
 
     receipts = list(ManualPayment.objects.filter(user=user).select_related('user', 'reviewed_by').order_by('created_at'))
     for m in receipts:

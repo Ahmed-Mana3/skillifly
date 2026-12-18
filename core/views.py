@@ -3484,8 +3484,8 @@ def _dashboard_context(request):
         'video_countdown': video_access.deletion_countdown(request.user),
         'storage_countdown': video_access.storage_countdown(request.user),
         'upload_plan_state': _upload_plan_state(request.user),
-        'storage_quota_label': _format_bytes(request.user.storage_quota_bytes).replace('.0', ''),
-        'storage_used_label': _format_bytes(request.user.storage_used_bytes),
+        'video_quota': request.user.video_quota,
+        'videos_used': request.user.videos_used,
     }
 
 def _require_verified_email(request, next_url, arabic=False):
@@ -5155,20 +5155,20 @@ def _upload_video_context(request):
 
     user = request.user
     profile = Profile.objects.select_related('theme__category').filter(user=user).first()
-    quota = user.storage_quota_bytes
-    used = user.storage_used_bytes
+    quota = user.video_quota
+    used = user.videos_used
 
     return {
         'max_upload_bytes': settings.VIDEO_MAX_UPLOAD_BYTES,
         'max_duration_seconds': settings.VIDEO_MAX_DURATION_SECONDS,
         'allowed_mime_types': ','.join(VIDEO_ALLOWED_MIME_TYPES),
-        'max_upload_label': _format_bytes(settings.VIDEO_MAX_UPLOAD_BYTES),
-        'storage_free': max(0, quota - used),
-        'storage_quota_label': _format_bytes(quota),
-        'storage_used_label': _format_bytes(used),
-        'storage_free_label': _format_bytes(max(0, quota - used)),
-        'storage_used_pct': min(100, int(round(100.0 * used / quota))) if quota else 0,
-        'plan_storage_label': _format_bytes(settings.VIDEO_STORAGE_ANNUAL_BYTES).replace('.0', ''),
+        'max_upload_label': _format_bytes(settings.VIDEO_MAX_UPLOAD_BYTES).replace('.0', ''),
+        'max_minutes': settings.VIDEO_MAX_DURATION_SECONDS // 60,
+        'video_quota': quota,
+        'videos_used': used,
+        'videos_left': max(0, quota - used),
+        'videos_used_pct': min(100, int(round(100.0 * used / quota))) if quota else 0,
+        'plan_videos': settings.VIDEO_ANNUAL_VIDEOS,
         'uploads_configured': r2_video.is_configured(),
         'has_annual_plan': user.has_active_annual_plan,
         'theme_plays_uploads': video_access.theme_plays_uploads(profile),
@@ -5209,13 +5209,13 @@ def _upload_error(request, code, status):
         'bad_request': ('Could not read the upload request.', 'تعذّرت قراءة طلب الرفع.'),
         'annual_required': ('Video uploads are part of the annual plan.', 'رفع الفيديوهات متاح لمشتركي الباقة السنوية.'),
         'empty': ('That file looks empty.', 'يبدو أن هذا الملف فارغ.'),
-        'too_big': (f'Videos can be up to {_format_bytes(settings.VIDEO_MAX_UPLOAD_BYTES)}.',
-                    f'الحد الأقصى للفيديو هو {_format_bytes(settings.VIDEO_MAX_UPLOAD_BYTES)}.'),
+        'too_big': (f'Videos can be up to {_format_bytes(settings.VIDEO_MAX_UPLOAD_BYTES).replace(".0", "")}.',
+                    f'الحد الأقصى للفيديو هو {_format_bytes(settings.VIDEO_MAX_UPLOAD_BYTES).replace(".0", "")}.'),
         'too_long': (f'Videos can be up to {settings.VIDEO_MAX_DURATION_SECONDS // 60} minutes long.',
                      f'الحد الأقصى لمدة الفيديو هو {settings.VIDEO_MAX_DURATION_SECONDS // 60} دقيقة.'),
         'too_large_frame': ('Videos can be up to 1080p.', 'أعلى دقة مسموحة هي 1080p.'),
-        'quota_exceeded': ('There is not enough space left. Delete a video or add more storage.',
-                           'المساحة المتبقية لا تكفي. احذف أحد الفيديوهات أو زوّد مساحتك.'),
+        'quota_exceeded': ('You have used all your videos. Delete one or add 10 more.',
+                           'استخدمت كل رصيد الفيديوهات. احذف فيديو أو زوّد 10 فيديوهات.'),
         'unavailable': ('Video uploads are not available right now. Please try again later.',
                         'رفع الفيديو غير متاح حاليًا. من فضلك حاول لاحقًا.'),
         'project_missing': ('That project could not be found.', 'تعذّر العثور على هذا المشروع.'),
@@ -5244,9 +5244,9 @@ def _frame_size(data):
 @login_required
 @require_POST
 def create_video_upload(request):
-    """Reserve space and hand the browser one signed PUT link per part of the file.
+    """Reserve a video slot and hand the browser one signed PUT link per part of the file.
 
-    Plan, size and space are checked *before* R2 is contacted, so a user who may not upload
+    Plan, size and the video count are checked *before* R2 is contacted, so a user who may not upload
     never causes anything to be created there.
     """
     from . import r2_video
@@ -5271,7 +5271,7 @@ def create_video_upload(request):
         return _upload_error(request, 'too_long', 400)
     if min(width, height) > 1080 or max(width, height) > 1920:
         return _upload_error(request, 'too_large_frame', 400)
-    if not request.user.has_storage_room_for(filesize):
+    if request.user.videos_left < 1:
         return _upload_error(request, 'quota_exceeded', 402)
     if not r2_video.is_configured():
         return _upload_error(request, 'unavailable', 503)

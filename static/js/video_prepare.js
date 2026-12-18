@@ -4,6 +4,7 @@
  *   - already a web-ready MP4 (H.264, up to 1080p, sane bitrate, index at the front): uploaded untouched
  *   - right video but wrong wrapper (.mov, index at the end): re-wrapped in seconds, no quality loss
  *   - anything else the browser can decode (4K, HEVC, huge bitrate...): re-encoded to 1080p H.264
+ *   - anything bigger than the per-video limit: re-encoded at a bitrate that fits it
  *
  * Work is written to the browser's private disk space (OPFS), not memory, so long videos fit.
  * Uses Mediabunny (MPL-2.0), loaded only when a file is picked.
@@ -59,8 +60,10 @@
     return { width: even(w * scale), height: even(h * scale), scaled: scale < 1 };
   }
 
-  /* Read the file and decide what it needs. Throws PrepareError('unreadable' | 'no_video'). */
-  async function inspect(file, urls) {
+  /* Read the file and decide what it needs. Throws PrepareError('unreadable' | 'no_video').
+   * limits.maxBytes: the largest file the server accepts; a bigger one is re-encoded to fit. */
+  async function inspect(file, urls, limits) {
+    var maxBytes = (limits && limits.maxBytes) || 0;
     await loadScript(urls.mediabunny);
     var MB = window.Mediabunny;
     var input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
@@ -83,11 +86,11 @@
         fps: stats.averagePacketRate || 30, bitrate: bitrate, codec: codec,
         audioCodec: audio ? await audio.getCodec() : null,
         audioChannels: audio ? await audio.getNumberOfChannels() : 0,
-        hasAudio: !!audio
+        hasAudio: !!audio, maxBytes: maxBytes
       };
       // Baseline, Main and High play everywhere; 10-bit and 4:2:2 H.264 do not.
       var webH264 = codec === 'avc' && /^avc[13]\.(42|4d|58|64)/i.test(codecString);
-      var keepVideo = webH264 && !size.scaled && bitrate <= KEEP_BITRATE;
+      var keepVideo = webH264 && !size.scaled && bitrate <= KEEP_BITRATE && !(maxBytes && file.size > maxBytes * 0.97);
       var keepAudio = !audio || info.audioCodec === 'aac' || info.audioCodec === 'mp3';
       var isMp4 = (await input.getFormat()) instanceof MB.Mp4InputFormat;
       info.mode = !keepVideo ? 'encode' : (isMp4 && keepAudio && await indexIsFirst(file)) ? 'keep' : 'wrap';
@@ -104,7 +107,13 @@
     var pixels = info.target.width * info.target.height / (1920 * 1080);
     var rate = TARGET_BITRATE * Math.pow(pixels, 0.75) * (info.fps > 35 ? 1.4 : 1);
     if (info.bitrate) rate = Math.min(rate, info.bitrate);   // never grow the file
-    return Math.round(Math.max(rate, 1.2e6));
+    rate = Math.max(rate, 1.2e6);
+    if (info.maxBytes && info.duration) {
+      // Leave 10% for the container and for the encoder overshooting its target.
+      var cap = info.maxBytes * 0.9 * 8 / info.duration - (info.hasAudio ? 16e4 : 0);
+      rate = Math.min(rate, cap);
+    }
+    return Math.round(Math.max(rate, 3e5));
   }
 
   // --- Where the converted file goes --------------------------------------

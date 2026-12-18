@@ -66,20 +66,22 @@ templates plus `Theme`/`Category` DB rows. `/preview/<theme>` renders the auto-s
 `alex_mercer` via `get_or_create_mock_user()`.
 
 **Payments and visibility:** prices live in `payments/pricing.py` (monthly 99 EGP/30d, `pro_annual` 799 EGP/365d,
-`storage_10gb` 250 EGP/365d; past prices in `PAST_PRICES`; templates use `{% load pricing %}`). Legacy `pro_monthly` rows may
-still exist. Extra storage is a `StoragePack`, never a `UserPayment`, because the latest `UserPayment` decides visibility. `UserPayment.is_active` means
+`storage_10gb` = 10 extra videos, 250 EGP/365d; past prices in `PAST_PRICES`; templates use `{% load pricing %}`). Legacy `pro_monthly` rows may
+still exist. Extra videos are a `StoragePack`, never a `UserPayment`, because the latest `UserPayment` decides visibility. `UserPayment.is_active` means
 paid and still within the plan's day window. `preview_view` automatically flips a profile to private when
 the latest payment has lapsed (the mock user is exempt). `SKILLIFLY_COUPON_CODE` bypasses payment.
 
 **Uploaded videos (R2, annual plan only):** `core/r2_video.py` (signed links, multipart upload, delete) and
 `core/video_access.py` (who may play, 60-day countdown after the annual plan ends, cleanup). The bucket
 (`R2_VIDEO_BUCKET`, empty = uploads off) is private: the browser PUTs parts with signed links and visitors stream with
-signed links, so nothing plays once we stop signing. R2 does not transcode: `static/js/video_prepare.js` makes a 1080p
-H.264 MP4 in the uploader's browser (WebCodecs, so it needs HTTPS; on `http://lvh.me` only web-ready MP4s work).
+signed links, so nothing plays once we stop signing. The limit is a count of videos, not bytes (`CustomUser.video_quota`:
+`VIDEO_ANNUAL_VIDEOS` = 10, plus 10 per running pack, plus `Profile.extra_videos`); each upload is at most 500 MB and
+15 minutes (`VIDEO_MAX_UPLOAD_BYTES`, `VIDEO_MAX_DURATION_SECONDS`). R2 does not transcode: `static/js/video_prepare.js` makes a 1080p
+H.264 MP4 under the size cap in the uploader's browser (WebCodecs, so it needs HTTPS; on `http://lvh.me` only web-ready MP4s work).
 Every Video Editor theme plays uploads; a new one must include `templates/portfolios/common/r2_player.html` on its
 `_reels` and `_detail` pages (a test checks). An upload hangs off `Video.project` and never overwrites `Project.url`. Vercel Cron calls
 `/tasks/video-cleanup/` daily (needs `CRON_SECRET`); by hand: `manage.py clean_uploaded_videos --dry-run`.
-When a `StoragePack` ends, the newest videos over the limit are deleted after 60 days (`purge_overflow`).
+When a `StoragePack` ends, the newest videos over the count are deleted after 60 days (`purge_overflow`).
 `core/cloudflare_stream.py` only serves old `storage='stream'` rows. Tests: `core.test_r2_video`.
 
 ## Deployment

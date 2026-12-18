@@ -423,7 +423,7 @@ function selectLandingPlan(planKey) {
   set('pro-note', plan.note);
   set('pro-badge', plan.badge);
 
-  // Video storage comes with the annual plan only.
+  // Video uploads come with the annual plan only.
   var storage = document.getElementById('pro-storage');
   if (storage) storage.classList.toggle('off', !isAnnual);
 

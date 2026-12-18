@@ -5,19 +5,18 @@ Templates read them with ``{% load pricing %}``; payments.views re-exports PLAN_
 from datetime import datetime, timezone
 from decimal import Decimal
 
-GB = 1024 ** 3
-
 # {plan_type: (amount_egp, subscription_name, subscription_days)}
 PLAN_CATALOGUE = {
     'monthly':   ('99.00',  'Monthly',  30),
     'pro_annual': ('799.00', 'Annual',  365),
 }
 
-# Extra video storage, sold to annual subscribers on top of the plan's own 10 GB.
+# Extra uploads, sold to annual subscribers on top of the plan's own 10 videos.
 # Same tuple shape as a plan, but it is never a Subscription: see core.models.StoragePack.
+# The key keeps its old name: it is in checkout URLs and stored on old receipts.
 STORAGE_PLAN = 'storage_10gb'
-STORAGE_PACK_BYTES = 10 * GB
-STORAGE_CATALOGUE = {STORAGE_PLAN: ('250.00', 'Extra 10 GB storage', 365)}
+STORAGE_PACK_VIDEOS = 10
+STORAGE_CATALOGUE = {STORAGE_PLAN: ('250.00', 'Extra 10 videos', 365)}
 
 # What a plan cost before today's price, as (valid until, amount). Reports compare a payment with
 # the price of its own day; otherwise every old payment would look like a discount.

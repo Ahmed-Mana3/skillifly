@@ -6,7 +6,7 @@ Shown to monthly subscribers only (upload_plan_state, core.views._upload_plan_st
   <div class="sf-chip tint-violet"><i data-lucide="hard-drive"></i></div>
   <div class="min-w-0 flex-1" style="flex-basis:240px;">
     <p class="text-[15px] font-bold text-slate-900 flex items-center gap-2 flex-wrap">{% if ar %}ارفع فيديوهاتك مباشرةً مع الباقة السنوية{% else %}Upload your videos with the annual plan{% endif %} <span class="inline-flex items-center rounded-full bg-violet-600 px-2 py-0.5 text-[11px] font-extrabold text-white">{% if ar %}جديد{% else %}New{% endif %}</span></p>
-    <p class="text-[13px] text-slate-700 font-medium mt-0.5 leading-relaxed">{% if ar %}10 جيجابايت لفيديوهاتك، بدون يوتيوب أو درايف. رقِّ إلى السنوي لتستفيد منها، والأيام المتبقية من اشتراكك الشهري تُضاف إلى السنة.{% else %}10 GB for your videos, with no YouTube or Drive. Upgrade to annual to use it; the days left on your monthly plan are added to the year.{% endif %}</p>
+    <p class="text-[13px] text-slate-700 font-medium mt-0.5 leading-relaxed">{% if ar %}ارفع 10 فيديوهات على معرضك، بدون يوتيوب أو درايف. رقِّ إلى السنوي لتستفيد منها، والأيام المتبقية من اشتراكك الشهري تُضاف إلى السنة.{% else %}Upload 10 videos to your portfolio, with no YouTube or Drive. Upgrade to annual to use them; the days left on your monthly plan are added to the year.{% endif %}</p>
   </div>
   <a href="{% if ar %}{% url 'arabic_manual_payment' 'pro_annual' %}{% else %}{% url 'manual_payment' 'pro_annual' %}{% endif %}" class="btn-primary btn-sm max-sm:w-full justify-center">{% if ar %}رقِّ إلى السنوي · {% price 'pro_annual' %} جنيه{% else %}Upgrade · {% price 'pro_annual' %} EGP{% endif %}</a>
 </section>

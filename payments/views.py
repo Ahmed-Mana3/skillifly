@@ -22,7 +22,7 @@ from core.models import (
     UserPayment, Subscription, Profile, CustomUser, DiscountCode, SiteSettings, ManualPayment, StoragePack,
 )
 from core.views import process_affiliate_earning, _require_verified_email
-from payments.pricing import PLAN_CATALOGUE, STORAGE_CATALOGUE, STORAGE_PACK_BYTES, STORAGE_PLAN
+from payments.pricing import PLAN_CATALOGUE, STORAGE_CATALOGUE, STORAGE_PACK_VIDEOS, STORAGE_PLAN
 
 logger = logging.getLogger('payments')
 
@@ -216,8 +216,8 @@ def _storage_gate(request, arabic):
     """Redirect for anyone who cannot buy storage, else None. Storage is an extra of the annual plan."""
     if request.user.has_active_annual_plan:
         return None
-    messages.error(request, 'المساحة الإضافية متاحة لمشتركي الباقة السنوية فقط.' if arabic
-                   else 'Extra storage is for annual subscribers only.')
+    messages.error(request, 'الفيديوهات الإضافية متاحة لمشتركي الباقة السنوية فقط.' if arabic
+                   else 'Extra videos are for annual subscribers only.')
     return redirect('arabic_upload_video' if arabic else 'upload_video')
 
 
@@ -225,13 +225,13 @@ def _new_storage_pack(request, **fields):
     """A pending pack; ``?renew=<pack id>`` continues an existing one."""
     from core.video_access import renewable_pack
     return StoragePack.objects.create(
-        user=request.user, size_bytes=STORAGE_PACK_BYTES, amount=STORAGE_CATALOGUE[STORAGE_PLAN][0],
+        user=request.user, video_count=STORAGE_PACK_VIDEOS, amount=STORAGE_CATALOGUE[STORAGE_PLAN][0],
         renews=renewable_pack(request.user, request.GET.get('renew')), **fields)
 
 
 def _storage_ready(request, arabic):
-    messages.success(request, 'تمت إضافة 10 جيجابايت إلى مساحتك.' if arabic
-                     else '10 GB have been added to your storage.')
+    messages.success(request, 'تمت إضافة 10 فيديوهات إلى رصيدك.' if arabic
+                     else '10 more videos have been added to your uploads.')
     return redirect('arabic_upload_video' if arabic else 'upload_video')
 
 
@@ -673,7 +673,7 @@ def arabic_manual_payment_view(request, plan_type):
 
     context = {
         'plan_type': plan_type,
-        'plan_name': '10 جيجابايت إضافية لمدة سنة' if is_storage else sub_name,
+        'plan_name': '10 فيديوهات إضافية لمدة سنة' if is_storage else sub_name,
         'is_storage': is_storage,
         'renew': request.GET.get('renew', '') if is_storage else '',
         'amount': amount_str,

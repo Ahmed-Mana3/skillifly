@@ -1,4 +1,4 @@
-"""Uploaded videos on R2: annual plan only, 10 GB, 1080p, signed links, countdown and deletion."""
+"""Uploaded videos on R2: annual plan only, 10 videos of up to 500 MB / 15 minutes, 1080p, signed links, countdown and deletion."""
 import json
 from datetime import datetime, timedelta, timezone as tz
 from io import StringIO
@@ -108,18 +108,18 @@ class SignedLinkTests(SimpleTestCase):
 
 
 class AllowanceTests(TestCase):
-    def test_only_a_running_annual_plan_gets_space(self):
+    def test_only_a_running_annual_plan_gets_videos(self):
         free, monthly = make_editor('free'), make_editor('monthly')
         give_payment(monthly, plan_days=30)
-        self.assertEqual((free.storage_quota_bytes, monthly.storage_quota_bytes), (0, 0))
-        self.assertEqual(annual_user('yearly').storage_quota_bytes, 10 * GB)
-        self.assertEqual(annual_user('lapsed', ended_days_ago=1).storage_quota_bytes, 0)
+        self.assertEqual((free.video_quota, monthly.video_quota), (0, 0))
+        self.assertEqual(annual_user('yearly').video_quota, 10)
+        self.assertEqual(annual_user('lapsed', ended_days_ago=1).video_quota, 0)
 
-    def test_addon_is_added_on_top(self):
+    def test_videos_granted_by_hand_are_added_on_top(self):
         user = annual_user()
-        user.profile.storage_addon_bytes = GB
+        user.profile.extra_videos = 3
         user.profile.save()
-        self.assertEqual(user.storage_quota_bytes, 11 * GB)
+        self.assertEqual(user.video_quota, 13)
 
     def test_buying_a_month_later_does_not_hide_a_running_annual_plan(self):
         user = annual_user()
@@ -132,13 +132,14 @@ class AllowanceTests(TestCase):
         UserPayment.objects.filter(pk=payment.pk).update(status='rejected')
         self.assertFalse(user.has_active_annual_plan)
 
-    def test_used_space_counts_uploads_in_flight(self):
+    def test_the_count_includes_uploads_in_flight_but_not_failed_ones(self):
         user = annual_user()
         add_video(user, size_bytes=30 * MB)
         add_video(user, size_bytes=20 * MB, status='pending')
         add_video(user, size_bytes=90 * MB, status='error')
-        self.assertEqual(user.storage_used_bytes, 50 * MB)
-        self.assertFalse(user.has_storage_room_for(10 * GB))
+        add_video(user, storage='stream', size_bytes=MB)   # old Cloudflare Stream rows are not ours to count
+        self.assertEqual((user.videos_used, user.videos_left), (2, 8))
+        self.assertEqual(user.storage_used_bytes, 51 * MB)
 
 
 @R2
@@ -173,7 +174,9 @@ class CreateUploadTests(TestCase):
             (yearly, {'width': None}, 400, 'bad_request'),
             (yearly, {'duration': 'nan'}, 400, 'bad_request'),
             (yearly, {'filesize': 3 * GB}, 400, 'too_big'),
+            (yearly, {'filesize': 501 * MB}, 400, 'too_big'),
             (yearly, {'duration': 4000}, 400, 'too_long'),
+            (yearly, {'duration': 15 * 60 + 5}, 400, 'too_long'),
             (yearly, {'width': 2160, 'height': 3840}, 400, 'too_large_frame'),
             (yearly, {'width': 2560, 'height': 1080}, 400, 'too_large_frame'),
         ]:
@@ -182,11 +185,18 @@ class CreateUploadTests(TestCase):
             self.assertEqual(self.r2.calls, [])
         self.assertEqual(Video.objects.count(), 0)
 
-    def test_full_storage(self):
+    def test_no_videos_left(self):
         user = annual_user()
-        add_video(user, size_bytes=10 * GB - MB)
-        self.assertEqual(self.post(user).status_code, 402)
+        for _ in range(9):
+            add_video(user)
+        self.assertEqual(self.post(user).status_code, 200)   # the 10th
+        response = self.post(user)
+        self.assertEqual((response.status_code, response.json()['code']), (402, 'quota_exceeded'))
         self.assertEqual(self.r2.calls, [])
+
+    def test_largest_and_longest_allowed(self):
+        response = self.post(annual_user(), filesize=500 * MB, duration=15 * 60)
+        self.assertEqual(response.status_code, 200)
 
     def test_errors_follow_the_page_language(self):
         self.client.force_login(make_editor())
@@ -501,7 +511,19 @@ class UploadPageTests(TestCase):
     def test_annual_subscriber_sees_the_uploader(self):
         response = self.page(annual_user())
         self.assertContains(response, 'id="vu-dropzone"')
-        self.assertContains(response, '10.0 GB')
+        self.assertContains(response, '0 / 10')
+        self.assertContains(response, 'data-videos-left="10"')
+        self.assertContains(response, 'data-max-bytes="524288000"')
+        self.assertContains(response, 'Up to 15 minutes')
+        self.assertNotContains(response, 'id="vu-full"')
+
+    def test_says_so_when_every_video_is_used(self):
+        user = annual_user()
+        for _ in range(10):
+            add_video(user)
+        response = self.page(user)
+        self.assertContains(response, 'id="vu-full"')
+        self.assertContains(response, 'data-videos-left="0"')
         self.assertContains(response, 'value="new"')
         self.assertNotContains(response, 'very-secret')
         json.loads(response.content.decode().split('id="vu-text">')[1].split('</script>')[0])

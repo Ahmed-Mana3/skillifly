@@ -111,12 +111,11 @@
       reset();
       if (!file) return;
       if (!file.size) return showError(t.errEmpty);
+      if (parseInt(d.videosLeft, 10) < 1) { $('vu-file-input').value = ''; return showError(t.errQuota); }
       setState('checking');
       try {
-        var info = await Prepare.inspect(file, urls);
+        var info = await Prepare.inspect(file, urls, { maxBytes: parseInt(d.maxBytes, 10) });
         if (info.duration > parseInt(d.maxSeconds, 10)) throw Object.assign(new Error(t.errLong), { shown: true });
-        // The estimate is rough, so only stop what clearly cannot fit; the server checks the real size.
-        if (info.estimate > parseInt(d.freeBytes, 10) * 1.25) throw Object.assign(new Error(t.errQuota), { shown: true });
         selected = { file: file, info: info };
       } catch (err) {
         setState('idle');
@@ -300,7 +299,7 @@
     }
 
     // --- Cancel and leaving the page --------------------------------------------------
-    /* The server row holds space against the user's 10 GB until it is released. */
+    /* The server row counts against the user's videos until it is released. */
     function release(work) {
       if (work.videoId === null) return;
       var id = work.videoId;

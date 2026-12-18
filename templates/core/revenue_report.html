@@ -512,7 +512,7 @@ Chart colours: violet = this period / new customers, teal = renewals / money due
                 </div>
                 {% else %}<p class="pr-empty">No paid orders in this period.</p>{% endif %}
 {% if storage.sold or storage.running %}
-        <p class="pr-kpi-s" style="margin-top:1.25rem"><b>Extra storage:</b> {{ storage.sold }} pack{{ storage.sold|pluralize }} sold in this period for EGP {{ storage.revenue_label }}, {{ storage.running }} running now. Not included in the revenue figures on this page.</p>
+        <p class="pr-kpi-s" style="margin-top:1.25rem"><b>Extra videos packs:</b> {{ storage.sold }} pack{{ storage.sold|pluralize }} sold in this period for EGP {{ storage.revenue_label }}, {{ storage.running }} running now. Not included in the revenue figures on this page.</p>
         {% endif %}
                 {% if receipts.count %}
                 <p class="pr-kpi-s" style="margin-top:1.25rem"><span class="pr-pill pr-pill-warn">{{ receipts.count }} waiting</span> receipt{{ receipts.count|pluralize }} worth EGP {{ receipts.value_label }} still need{{ receipts.count|pluralize:"s," }} a manual check (not counted above).</p>
