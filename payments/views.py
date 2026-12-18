@@ -5,6 +5,7 @@ import logging
 import os
 import uuid
 from datetime import timedelta
+from urllib.parse import urlencode
 import base64
 
 import requests as _requests
@@ -13,6 +14,7 @@ from django.contrib import messages
 from django.http import JsonResponse, FileResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.db.models import F
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 
@@ -231,6 +233,54 @@ def _storage_ready(request, arabic):
     messages.success(request, 'تمت إضافة 10 جيجابايت إلى مساحتك.' if arabic
                      else '10 GB have been added to your storage.')
     return redirect('arabic_upload_video' if arabic else 'upload_video')
+
+
+def _card_coupon(request, plan_type, amount_str, arabic):
+    """The card checkout's price after the ``?coupon=`` the manual page passes on.
+
+    Same rules as the manual checkout: a school code (25% for its students), the banner's master
+    code, or an active DiscountCode. A code that makes the plan free, or a school code that enrolls
+    the user, is sent back to the manual page, which switches the plan on without a payment.
+    Storage takes no coupons. An unknown code is ignored, like a GET of the manual page.
+    Returns (amount_str, coupon_code or '', redirect or None).
+    """
+    coupon_code = request.GET.get('coupon', '').strip().upper()
+    if not coupon_code or plan_type not in PLAN_CATALOGUE:
+        return amount_str, '', None
+
+    def free_on_manual_page():
+        url = reverse('arabic_manual_payment' if arabic else 'manual_payment', args=[plan_type])
+        return redirect(f'{url}?{urlencode({"coupon": coupon_code})}')
+
+    def off(percent):
+        return f'{float(amount_str) * (1 - percent / 100.0):.2f}'
+
+    school = _is_school_code(coupon_code)
+    if school:
+        if not _is_school_student(request.user, school):
+            return amount_str, coupon_code, free_on_manual_page()
+        return off(25), coupon_code, None
+
+    from core.models import SiteSettings
+    site_settings = SiteSettings.objects.first() or SiteSettings.objects.create()
+    if coupon_code == (site_settings.banner_coupon_code or '').upper():
+        percent = site_settings.banner_discount_percentage
+    else:
+        discount = DiscountCode.objects.filter(code=coupon_code, is_active=True).first()
+        if discount is None:
+            return amount_str, '', None
+        percent = discount.discount_percentage
+    if percent >= 100:
+        return amount_str, coupon_code, free_on_manual_page()
+    if percent <= 0:
+        return amount_str, '', None
+    return off(percent), coupon_code, None
+
+
+def _count_coupon_use(coupon_code):
+    """A paid card checkout counts as one use of its DiscountCode, as the manual checkout does."""
+    if coupon_code:
+        DiscountCode.objects.filter(code=coupon_code).update(usage_count=F('usage_count') + 1)
 
 
 def _activate_storage_by_intent(intent_key):
@@ -821,6 +871,9 @@ def fawaterk_checkout(request, plan_type):
     _track_payment_event(request, 'page_view', 'fawaterk_checkout', plan_type=plan_type)
 
     amount_str, sub_name, sub_days = (STORAGE_CATALOGUE if is_storage else PLAN_CATALOGUE)[plan_type]
+    amount_str, coupon_code, coupon_redirect = _card_coupon(request, plan_type, amount_str, arabic=False)
+    if coupon_redirect:
+        return coupon_redirect
     user = request.user
 
     first_name = user.first_name or user.username
@@ -845,6 +898,7 @@ def fawaterk_checkout(request, plan_type):
             pay_load={
                 'plan_type': plan_type,
                 'user_id':   user.id,
+                'coupon':    coupon_code,
             },
             redirection_urls={
                 'successUrl': request.build_absolute_uri(reverse('fawaterk_success')),
@@ -878,6 +932,7 @@ def fawaterk_checkout(request, plan_type):
             amount=amount_str,
             status='pending',
             fawaterk_intent_key=intent_key,
+            discount_code_used=coupon_code or None,
         )
 
     env_type = getattr(settings, 'FAWATERK_ENV', 'live')
@@ -924,6 +979,9 @@ def arabic_fawaterk_checkout(request, plan_type):
     _track_payment_event(request, 'page_view', 'fawaterk_checkout', plan_type=plan_type)
 
     amount_str, sub_name, sub_days = (STORAGE_CATALOGUE if is_storage else PLAN_CATALOGUE)[plan_type]
+    amount_str, coupon_code, coupon_redirect = _card_coupon(request, plan_type, amount_str, arabic=True)
+    if coupon_redirect:
+        return coupon_redirect
     user = request.user
 
     first_name = user.first_name or user.username
@@ -948,6 +1006,7 @@ def arabic_fawaterk_checkout(request, plan_type):
             pay_load={
                 'plan_type': plan_type,
                 'user_id':   user.id,
+                'coupon':    coupon_code,
             },
             redirection_urls={
                 'successUrl': request.build_absolute_uri(reverse('arabic_fawaterk_success')),
@@ -981,6 +1040,7 @@ def arabic_fawaterk_checkout(request, plan_type):
             amount=amount_str,
             status='pending',
             fawaterk_intent_key=intent_key,
+            discount_code_used=coupon_code or None,
         )
 
     env_type = getattr(settings, 'FAWATERK_ENV', 'live')
@@ -1047,6 +1107,7 @@ def _activate_subscription_by_intent(intent_key: str, user, plan_type: str = Non
         profile, _ = Profile.objects.get_or_create(user=user)
         profile.is_public = True
         profile.save()
+        _count_coupon_use(payment.discount_code_used)
         # Safety net: enroll in school if a school code was used
         if payment.discount_code_used:
             from school.utils import enroll_in_school
