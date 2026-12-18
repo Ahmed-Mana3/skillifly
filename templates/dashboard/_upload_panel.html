@@ -1,9 +1,14 @@
 {% load static pricing %}{% comment %}
 The whole "Upload a video" page body, shared by upload_video.html and arabic_upload_video.html
-(is_arabic_page picks the language). Behaviour: static/js/video_upload.js + video_prepare.js.
+(is_arabic_page picks the language). Behaviour: static/js/video_upload.js + video_prepare.js, which find
+their elements by the vu-* ids and data-vu-* attributes below: keep those when changing the markup.
+
+Layout: on wide screens the uploader and the video list sit in the main column, storage and "how it
+works" in a side column. On phones the columns dissolve (display: contents) and `order` puts the
+uploader first, then storage, the list, and the explanation last.
 {% endcomment %}
 {% with ar=is_arabic_page %}
-<div class="dash vu-page mx-auto w-full max-w-4xl px-4 sm:px-6 pt-8 sm:pt-10 pb-20"
+<div class="dash vu-page mx-auto w-full max-w-5xl px-4 sm:px-6 pt-7 sm:pt-10 pb-20"
      data-vu
      data-create-url="{% url 'create_video_upload' %}"
      data-finish-url="{% url 'finish_video_upload' video_id=0 %}"
@@ -50,135 +55,112 @@ The whole "Upload a video" page body, shared by upload_video.html and arabic_upl
 
   <span id="sr-live" class="sr-only" aria-live="polite"></span>
 
-  <header class="mb-7">
-    <a href="{% if ar %}{% url 'arabic_dashboard' %}{% else %}{% url 'dashboard' %}{% endif %}" class="sf-cap inline-flex items-center gap-1.5 !text-violet-600 hover:!text-violet-700 transition-colors mb-3">
-      <i data-lucide="{% if ar %}arrow-right{% else %}arrow-left{% endif %}" class="!h-3.5 !w-3.5"></i> {% if ar %}العودة إلى لوحة التحكم{% else %}Back to dashboard{% endif %}
+  <header class="vu-head">
+    <a href="{% if ar %}{% url 'arabic_dashboard' %}{% else %}{% url 'dashboard' %}{% endif %}" class="vu-back">
+      <i data-lucide="{% if ar %}arrow-right{% else %}arrow-left{% endif %}"></i>{% if ar %}لوحة التحكم{% else %}Dashboard{% endif %}
     </a>
-    <h1 class="text-[28px] sm:text-[32px] font-bold text-black leading-tight vu-display">{% if ar %}ارفع فيديو{% else %}Upload a video{% endif %}</h1>
-    <p class="text-slate-700 font-medium mt-1.5 text-[15px] max-w-2xl">
-      {% if ar %}ارفع أعمالك مباشرةً وشغّلها في معرضك بدون يوتيوب أو درايف، حتى جودة 1080p.{% else %}Upload your work and play it on your portfolio without YouTube or Drive, in up to 1080p.{% endif %}
-    </p>
+    <h1 class="vu-title vu-display">{% if ar %}ارفع فيديو{% else %}Upload a video{% endif %}</h1>
+    <p class="vu-lede">{% if ar %}ارفع أعمالك مرة واحدة، وتعمل في معرضك مباشرةً بجودة حتى 1080p، بدون إعلانات يوتيوب أو روابط درايف.{% else %}Upload your work once and it plays right on your portfolio, in up to 1080p, with no YouTube ads or Drive links.{% endif %}</p>
   </header>
 
   {% include "dashboard/_video_countdown.html" %}
 
-  <div class="space-y-6">
-
-    {% if not has_annual_plan %}
-    {% if not video_countdown %}
-    <!-- Uploads come with the annual plan -->
-    <section class="sf-card p-7 sm:p-9 text-center" id="vu-locked">
-      <div class="sf-chip sf-chip-lg tint-violet mx-auto mb-4"><i data-lucide="lock"></i></div>
-      <h2 class="text-[20px] font-bold text-slate-900 vu-display">{% if plan_state == 'monthly' %}{% if ar %}رقِّ إلى السنوي لترفع فيديوهاتك{% else %}Upgrade to annual to upload your videos{% endif %}{% else %}{% if ar %}رفع الفيديوهات متاح في الباقة السنوية{% else %}Video uploads come with the annual plan{% endif %}{% endif %}</h2>
-      <p class="text-[14px] text-slate-700 font-medium mt-2 mx-auto max-w-md leading-relaxed">
-        {% if plan_state == 'monthly' %}{% if ar %}أنت على الباقة الشهرية. مع الباقة السنوية تحصل على {{ plan_storage_label }} لفيديوهاتك، والأيام المتبقية من اشتراكك الحالي تُضاف إلى السنة الجديدة.{% else %}You are on the monthly plan. The annual plan gives you {{ plan_storage_label }} for your videos, and the days left on your current plan are added to the new year.{% endif %}
-        {% else %}{% if ar %}احصل على {{ plan_storage_label }} لفيديوهاتك. يمكنك دائمًا إضافة روابط يوتيوب أو درايف أو فيميو من محرر المعرض.{% else %}Get {{ plan_storage_label }} for your videos. You can still add YouTube, Drive or Vimeo links in the portfolio editor.{% endif %}{% endif %}
+  {% if not has_annual_plan %}
+  {% if not video_countdown %}
+  <!-- Uploads come with the annual plan -->
+  <section class="sf-card vu-locked" id="vu-locked" aria-labelledby="locked-title">
+    <div class="vu-locked__body">
+      <p class="vu-eyebrow">{% if ar %}الباقة السنوية{% else %}Annual plan{% endif %}</p>
+      <h2 id="locked-title" class="vu-locked__title vu-display">{% if plan_state == 'monthly' %}{% if ar %}رقِّ إلى السنوي لترفع فيديوهاتك{% else %}Upgrade to annual to upload your videos{% endif %}{% else %}{% if ar %}رفع الفيديوهات متاح في الباقة السنوية{% else %}Video uploads come with the annual plan{% endif %}{% endif %}</h2>
+      <p class="vu-locked__text">
+        {% if plan_state == 'monthly' %}{% if ar %}أنت على الباقة الشهرية. مع الباقة السنوية تحصل على <bdi dir="ltr">{{ plan_storage_label }}</bdi> لفيديوهاتك، والأيام المتبقية من اشتراكك الحالي تُضاف إلى السنة الجديدة.{% else %}You are on the monthly plan. The annual plan gives you {{ plan_storage_label }} for your videos, and the days left on your current plan are added to the new year.{% endif %}
+        {% else %}{% if ar %}احصل على <bdi dir="ltr">{{ plan_storage_label }}</bdi> لفيديوهاتك. يمكنك دائمًا إضافة روابط يوتيوب أو درايف أو فيميو من محرر المعرض.{% else %}Get {{ plan_storage_label }} for your videos. You can still add YouTube, Drive or Vimeo links in the portfolio editor.{% endif %}{% endif %}
       </p>
-      <a href="{% if ar %}{% url 'arabic_payment' %}{% else %}{% url 'payment' %}{% endif %}" class="btn-primary btn-sm mt-5 inline-flex">{% if ar %}{% if plan_state == 'monthly' %}رقِّ إلى السنوي{% else %}اشترك سنويًا{% endif %} · {% price 'pro_annual' %} جنيه{% else %}{% if plan_state == 'monthly' %}Upgrade to annual{% else %}Get the annual plan{% endif %} · {% price 'pro_annual' %} EGP{% endif %}</a>
-    </section>
-    {% endif %}
-    {% else %}
-
-    <!-- Storage meter -->
-    <section class="sf-card vu-storage" aria-labelledby="storage-title">
-      <div class="vu-storage__top">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="sf-chip tint-violet"><i data-lucide="hard-drive"></i></div>
-          <div class="min-w-0">
-            <h2 id="storage-title" class="text-[15px] font-bold text-slate-900 leading-tight vu-display">{% if ar %}مساحة الفيديو{% else %}Video storage{% endif %}</h2>
-            <p class="text-[12.5px] text-slate-700 font-medium mt-0.5">{% if ar %}حتى {{ max_upload_label }} للملف بعد الضغط.{% else %}Up to {{ max_upload_label }} per file after compression.{% endif %}</p>
-          </div>
-        </div>
-        <div class="vu-storage__figures">
-          <div><p class="vu-figure__label">{% if ar %}المستخدَم{% else %}Used{% endif %}</p><p class="vu-figure__value" dir="ltr">{{ storage_used_label }}</p></div>
-          <div><p class="vu-figure__label">{% if ar %}المتبقي{% else %}Remaining{% endif %}</p><p class="vu-figure__value" dir="ltr" style="color:#047857;">{{ storage_free_label }}</p></div>
-          <div><p class="vu-figure__label">{% if ar %}الإجمالي{% else %}Total{% endif %}</p><p class="vu-figure__value" dir="ltr">{{ storage_quota_label }}</p></div>
-        </div>
-      </div>
-      <div class="sf-bar"><span style="width: {{ storage_used_pct }}%;"></span></div>
-      <div class="vu-more">
-        <div class="min-w-0">
-          <p class="vu-more__title">{% if ar %}محتاج مساحة أكبر؟ زوّد 10 جيجابايت{% else %}Need more room? Add 10 GB{% endif %}</p>
-          <p class="vu-more__text">{% if ar %}{% price 'storage_10gb' %} جنيه في السنة، تُضاف فوق مساحة باقتك. يمكنك شراؤها أكثر من مرة.{% else %}{% price 'storage_10gb' %} EGP a year, on top of your plan. You can buy it more than once.{% endif %}</p>
-        </div>
-        <a id="vu-buy-storage" href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}" class="btn-ghost btn-sm"><i data-lucide="plus" class="!h-4 !w-4"></i> {% if ar %}زوّد 10 جيجابايت{% else %}Add 10 GB{% endif %}</a>
-      </div>
-      {% if storage_packs %}
-      <ul class="vu-packs">
-        {% for pack in storage_packs %}
-        <li>
-          <span>{% if ar %}10 جيجابايت إضافية · {% if pack.ended %}انتهت في{% elif pack.upcoming %}تبدأ في{% else %}حتى{% endif %} <bdi dir="ltr">{% if pack.upcoming %}{{ pack.starts_at|date:"j/n/Y" }}{% else %}{{ pack.expires_at|date:"j/n/Y" }}{% endif %}</bdi>{% else %}Extra 10 GB · {% if pack.ended %}ended{% elif pack.upcoming %}starts{% else %}until{% endif %} {% if pack.upcoming %}{{ pack.starts_at|date:"j M Y" }}{% else %}{{ pack.expires_at|date:"j M Y" }}{% endif %}{% endif %}</span>
-          {% if pack.can_renew %}<a href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}?renew={{ pack.pk|stringformat:'d' }}">{% if ar %}جدّد سنة{% else %}Renew for a year{% endif %}</a>{% elif pack.renewed %}<b>{% if ar %}تم التجديد{% else %}Renewed{% endif %}</b>{% endif %}
-        </li>
-        {% endfor %}
+      <ul class="vu-checks">
+        <li><i data-lucide="check"></i><span>{% if ar %}مساحة <bdi dir="ltr">{{ plan_storage_label }}</bdi> لفيديوهاتك{% else %}{{ plan_storage_label }} of space for your videos{% endif %}</span></li>
+        <li><i data-lucide="check"></i><span>{% if ar %}تعمل في معرضك بجودة حتى 1080p، بدون إعلانات{% else %}They play on your portfolio in up to 1080p, with no ads{% endif %}</span></li>
+        <li><i data-lucide="check"></i><span>{% if ar %}أضف 10 جيجابايت في أي وقت مقابل {% price 'storage_10gb' %} جنيه في السنة{% else %}Add 10 GB more any time for {% price 'storage_10gb' %} EGP a year{% endif %}</span></li>
       </ul>
+    </div>
+    <div class="vu-locked__cta">
+      <p class="vu-locked__price"><span class="sf-num" dir="ltr">{% price 'pro_annual' %}</span> {% if ar %}جنيه في السنة{% else %}EGP a year{% endif %}</p>
+      <a href="{% if ar %}{% url 'arabic_payment' %}{% else %}{% url 'payment' %}{% endif %}" class="vu-btn">{% if plan_state == 'monthly' %}{% if ar %}رقِّ إلى السنوي{% else %}Upgrade to annual{% endif %}{% else %}{% if ar %}اشترك سنويًا{% else %}Get the annual plan{% endif %}{% endif %}</a>
+      <a href="{% if ar %}{% url 'arabic_builder' %}{% else %}{% url 'builder' %}{% endif %}" class="vu-link">{% if ar %}أو استمر بروابط يوتيوب ودرايف{% else %}Or keep using YouTube and Drive links{% endif %}</a>
+    </div>
+  </section>
+  {% endif %}
+  {% if my_videos %}<div class="mt-6">{% include "dashboard/_upload_videos.html" %}</div>{% endif %}
+
+  {% else %}
+  <div class="vu-layout">
+    <div class="vu-col vu-col--main">
+
+      {% if not theme_plays_uploads %}
+      <div class="vu-alert vu-alert--info vu-o0" id="vu-theme-note">
+        <i data-lucide="info"></i>
+        <span>{% if ar %}الفيديوهات المرفوعة تعمل في تصاميم محرري الفيديو. يمكنك الرفع الآن، وستظهر الفيديوهات عند اختيار أحدها. <a href="{% url 'arabic_themes' %}" class="underline">عرض التصاميم</a>{% else %}Uploaded videos play in the Video Editor themes. You can upload now, and your videos appear once you pick one of them. <a href="{% url 'themes' %}" class="underline">See themes</a>{% endif %}</span>
+      </div>
       {% endif %}
-    </section>
 
-    {% if not theme_plays_uploads %}
-    <div class="vu-alert vu-alert--info" id="vu-theme-note">
-      <i data-lucide="info"></i>
-      <span>{% if ar %}الفيديوهات المرفوعة تعمل في تصاميم محرري الفيديو. يمكنك الرفع الآن، وستظهر الفيديوهات عند اختيار أحدها. <a href="{% url 'arabic_themes' %}" class="underline">عرض التصاميم</a>{% else %}Uploaded videos play in the Video Editor themes. You can upload now, and your videos appear once you pick one of them. <a href="{% url 'themes' %}" class="underline">See themes</a>{% endif %}</span>
-    </div>
-    {% endif %}
+      {% if not uploads_configured %}
+      <div class="vu-alert vu-alert--error vu-o1" role="alert">
+        <i data-lucide="alert-triangle"></i>
+        <span>{% if ar %}خدمة رفع الفيديو غير متاحة حاليًا. من فضلك حاول لاحقًا.{% else %}Video uploads are not available right now. Please try again later.{% endif %}</span>
+      </div>
+      {% else %}
+      <!-- Uploader -->
+      <section class="sf-card vu-uploader vu-o1" aria-labelledby="upload-title">
+        <h2 id="upload-title" class="sr-only">{% if ar %}رفع جديد{% else %}New upload{% endif %}</h2>
 
-    {% if not uploads_configured %}
-    <div class="vu-alert vu-alert--error" role="alert">
-      <i data-lucide="alert-triangle"></i>
-      <span>{% if ar %}خدمة رفع الفيديو غير متاحة حاليًا. من فضلك حاول لاحقًا.{% else %}Video uploads are not available right now. Please try again later.{% endif %}</span>
-    </div>
-    {% else %}
-    <!-- Uploader -->
-    <section class="sf-card overflow-hidden" aria-labelledby="upload-title">
-      <div class="p-6 sm:p-7">
-        <div class="flex items-center gap-3 mb-6">
-          <div class="sf-chip sf-chip-lg tint-blue"><i data-lucide="upload-cloud"></i></div>
-          <div class="min-w-0">
-            <h2 id="upload-title" class="text-[18px] font-bold text-slate-900 leading-tight vu-display">{% if ar %}رفع جديد{% else %}New upload{% endif %}</h2>
-            <p class="text-[12.5px] text-slate-700 font-medium mt-0.5">{% if ar %}الأفضل MP4 ‏(H.264). الملفات الأكبر من 1080p نضغطها على جهازك قبل الرفع.{% else %}MP4 (H.264) works best. Anything above 1080p is compressed on your device first.{% endif %}</p>
-          </div>
-        </div>
-
-        <div id="vu-error" class="vu-alert vu-alert--error mb-5" role="alert" hidden>
+        <div id="vu-error" class="vu-alert vu-alert--error mb-4" role="alert" hidden>
           <i data-lucide="alert-triangle"></i><span id="vu-error-text"></span>
         </div>
 
         <div data-vu-state="idle">
           <label class="vu-dropzone" id="vu-dropzone">
-            <input type="file" id="vu-file-input" class="vu-input" accept="{{ allowed_mime_types }},video/*" aria-describedby="vu-drop-hint">
-            <div class="vu-dropzone__body flex flex-col items-center gap-2.5">
-              <i data-lucide="film" class="vu-dropzone__icon !h-11 !w-11"></i>
-              <span class="vu-dropzone__title">{% if ar %}اسحب الفيديو إلى هنا{% else %}Drop your video here{% endif %}</span>
-              <span class="vu-dropzone__hint" id="vu-drop-hint">{% if ar %}أو <span class="vu-dropzone__browse">اختر ملفًا من جهازك</span>{% else %}or <span class="vu-dropzone__browse">browse your files</span>{% endif %}</span>
-            </div>
+            <input type="file" id="vu-file-input" class="vu-input" accept="{{ allowed_mime_types }},video/*" aria-describedby="vu-drop-facts">
+            <span class="vu-dropzone__body">
+              <span class="vu-dropzone__icon" aria-hidden="true"><i data-lucide="arrow-up"></i></span>
+              <span class="vu-dropzone__title vu-display">
+                <span class="vu-only-mouse">{% if ar %}اسحب الفيديو وأفلته هنا{% else %}Drag your video here{% endif %}</span>
+                <span class="vu-only-touch">{% if ar %}اختر فيديو من جهازك{% else %}Pick a video from your device{% endif %}</span>
+              </span>
+              <span class="vu-btn vu-dropzone__btn">{% if ar %}اختر ملفًا{% else %}Choose a file{% endif %}</span>
+              <span class="vu-facts" id="vu-drop-facts">
+                <span>{% if ar %}يقبل MP4 و MOV ومعظم الصيغ{% else %}MP4, MOV and most formats{% endif %}</span>
+                <span>{% if ar %}حتى ساعة{% else %}Up to 1 hour{% endif %}</span>
+                <span>{% if ar %}يعمل بجودة 1080p{% else %}Plays in 1080p{% endif %}</span>
+              </span>
+            </span>
           </label>
         </div>
 
         <div data-vu-state="checking" hidden>
-          <div class="vu-progress py-10">
-            <span class="vu-progress__label text-center">{% if ar %}نفحص الملف…{% else %}Checking your file…{% endif %}</span>
-            <div class="sf-bar vu-bar--working" role="progressbar" aria-label="{% if ar %}جارٍ الفحص{% else %}Checking{% endif %}"><span></span></div>
+          <div class="vu-progress vu-progress--checking">
+            <span class="vu-progress__label">{% if ar %}نفحص الملف…{% else %}Checking your file…{% endif %}</span>
+            <div class="vu-meter vu-bar--working" role="progressbar" aria-label="{% if ar %}جارٍ الفحص{% else %}Checking{% endif %}"><span></span></div>
           </div>
         </div>
 
         <div data-vu-state="selected" hidden>
-          <div class="vu-file mb-3">
-            <div class="sf-chip tint-blue"><i data-lucide="file-video"></i></div>
+          <p class="vu-step">{% if ar %}خطوة أخيرة قبل الرفع{% else %}One last step before uploading{% endif %}</p>
+          <div class="vu-file">
+            <span class="vu-file__icon" aria-hidden="true"><i data-lucide="film"></i></span>
             <div class="vu-file__body">
               <p class="vu-file__name" id="vu-file-name" dir="auto"></p>
-              <p class="vu-file__meta" id="vu-file-meta" dir="ltr" {% if ar %}style="text-align:right"{% endif %}></p>
+              <p class="vu-file__meta" id="vu-file-meta" dir="ltr"></p>
             </div>
-            <button type="button" class="btn-icon" id="vu-clear" aria-label="{% if ar %}إزالة هذا الملف{% else %}Remove this file{% endif %}"><i data-lucide="x"></i></button>
+            <button type="button" class="vu-icon-btn" id="vu-clear" aria-label="{% if ar %}إزالة هذا الملف{% else %}Remove this file{% endif %}"><i data-lucide="x"></i></button>
           </div>
-          <p class="text-[12.5px] font-medium text-slate-600 mb-5" id="vu-plan"></p>
+          <p class="vu-note"><i data-lucide="info" aria-hidden="true"></i><span id="vu-plan"></span></p>
 
-          <div class="grid gap-4 sm:grid-cols-2 mb-5">
+          <div class="vu-fields">
             <div class="vu-field">
               <label class="vu-label" for="vu-title">{% if ar %}اسم الفيديو{% else %}Video title{% endif %}</label>
               <input type="text" id="vu-title" class="vu-select" maxlength="200" dir="auto">
             </div>
             <div class="vu-field">
-              <label class="vu-label" for="vu-project">{% if ar %}أين يظهر؟{% else %}Where should it appear?{% endif %}</label>
+              <label class="vu-label" for="vu-project">{% if ar %}أين يظهر في معرضك؟{% else %}Where should it appear?{% endif %}</label>
               <select id="vu-project" class="vu-select">
                 {% if theme_plays_uploads %}<option value="new">{% if ar %}مشروع جديد في معرضي{% else %}A new project on my portfolio{% endif %}</option>{% endif %}
                 <option value="">{% if ar %}احفظه في فيديوهاتي فقط{% else %}Just keep it in my videos{% endif %}</option>
@@ -186,79 +168,83 @@ The whole "Upload a video" page body, shared by upload_video.html and arabic_upl
                   {% for project in projects %}<option value="{{ project.id|stringformat:'d' }}">{{ project.title }}</option>{% endfor %}
                 </optgroup>{% endif %}
               </select>
+              <p class="vu-help">{% if ar %}يمكنك تغييره لاحقًا من قائمة فيديوهاتك.{% else %}You can change this later in your videos.{% endif %}</p>
             </div>
           </div>
-          <button type="button" class="btn-primary btn-sm" id="vu-start"><i data-lucide="rocket" class="!h-4 !w-4"></i> {% if ar %}ابدأ الرفع{% else %}Start upload{% endif %}</button>
+          <div class="vu-actions">
+            <button type="button" class="vu-btn" id="vu-start"><i data-lucide="arrow-up"></i>{% if ar %}ارفع الفيديو{% else %}Upload video{% endif %}</button>
+          </div>
         </div>
 
         <div data-vu-state="uploading" hidden>
           <div class="vu-progress">
             <div class="vu-progress__head">
               <span class="vu-progress__label" id="vu-progress-label"></span>
-              <span class="vu-progress__pct sf-num" id="vu-progress-pct" dir="ltr">0%</span>
+              <span class="vu-progress__pct" id="vu-progress-pct" dir="ltr">0%</span>
             </div>
-            <div class="sf-bar" role="progressbar" id="vu-progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="{% if ar %}التقدم{% else %}Progress{% endif %}">
+            <div class="vu-meter vu-meter--lg" role="progressbar" id="vu-progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="{% if ar %}التقدم{% else %}Progress{% endif %}">
               <span id="vu-progress-fill" style="width:0%;"></span>
             </div>
-            <p class="vu-progress__detail" id="vu-progress-detail"></p>
-            <div class="vu-progress__actions">
-              <span class="text-[12.5px] font-medium text-slate-600" id="vu-progress-hint"></span>
-              <button type="button" class="btn-ghost btn-sm" id="vu-cancel"><i data-lucide="x" class="!h-4 !w-4"></i> {% if ar %}إلغاء{% else %}Cancel{% endif %}</button>
+            <p class="vu-progress__detail" id="vu-progress-detail" dir="ltr"></p>
+            <div class="vu-progress__foot">
+              <p class="vu-progress__hint"><i data-lucide="wifi" aria-hidden="true"></i><span id="vu-progress-hint"></span></p>
+              <button type="button" class="vu-btn vu-btn--quiet vu-btn--sm" id="vu-cancel">{% if ar %}إلغاء{% else %}Cancel{% endif %}</button>
             </div>
           </div>
         </div>
 
         <div data-vu-state="ready" hidden>
-          <div class="vu-alert vu-alert--ok mb-5" role="status"><i data-lucide="check-circle-2"></i><span id="vu-ready-text"></span></div>
-          <div id="vu-player" class="vu-player mb-5"></div>
-          <div class="flex items-center gap-3 flex-wrap">
-            <button type="button" class="btn-primary btn-sm" id="vu-another"><i data-lucide="plus" class="!h-4 !w-4"></i> {% if ar %}ارفع فيديو آخر{% else %}Upload another{% endif %}</button>
-            <a href="{% url 'preview' username=user.username %}" target="_blank" rel="noopener" class="btn-ghost btn-sm"><i data-lucide="eye" class="!h-4 !w-4"></i> {% if ar %}شاهد معرضي{% else %}View my portfolio{% endif %}</a>
+          <div class="vu-alert vu-alert--ok mb-4" role="status"><i data-lucide="check-circle-2"></i><span id="vu-ready-text"></span></div>
+          <div id="vu-player" class="vu-player mb-4"></div>
+          <div class="vu-actions">
+            <button type="button" class="vu-btn" id="vu-another"><i data-lucide="plus"></i>{% if ar %}ارفع فيديو آخر{% else %}Upload another{% endif %}</button>
+            <a href="{% url 'preview' username=user.username %}" target="_blank" rel="noopener" class="vu-btn vu-btn--quiet">{% if ar %}شاهد معرضي{% else %}View my portfolio{% endif %}</a>
           </div>
         </div>
-      </div>
-    </section>
-    {% endif %}
-    {% endif %}
+      </section>
+      {% endif %}
 
-    {% if my_videos %}
-    <section class="sf-card overflow-hidden" aria-labelledby="videos-title">
-      <div class="flex items-center gap-3 p-6 pb-5">
-        <div class="sf-chip tint-slate"><i data-lucide="library"></i></div>
-        <h2 id="videos-title" class="text-[16px] font-bold text-slate-900 leading-tight vu-display">{% if ar %}فيديوهاتي{% else %}My videos{% endif %}</h2>
-      </div>
-      <div id="vu-list-error" class="vu-alert vu-alert--error mx-6 mb-4" role="alert" hidden><i data-lucide="alert-triangle"></i><span id="vu-list-error-text"></span></div>
-      <div class="vu-list">
-        {% for video in my_videos %}
-        <div class="vu-item" {% if video.storage == 'r2' %}data-vu-video="{{ video.id|stringformat:'d' }}"{% endif %}>
-          {% if video.poster %}<img src="{{ video.poster.url }}" alt="" class="vu-item__thumb" loading="lazy">
-          {% else %}<span class="vu-item__thumb grid place-items-center" aria-hidden="true"><i data-lucide="film" class="!h-4 !w-4 text-slate-400"></i></span>{% endif %}
-          <div class="vu-item__body">
-            <p class="vu-item__name" dir="auto">{{ video.title|default:"—" }}</p>
-            <p class="vu-item__meta" dir="ltr">
-              <span>{{ video.created_at|date:"j/n/Y" }}</span>
-              {% if video.duration_display %}<span aria-hidden="true">·</span><span>{{ video.duration_display }}</span>{% endif %}
-              {% if video.size_bytes %}<span aria-hidden="true">·</span><span>{{ video.size_bytes|filesizeformat }}</span>{% endif %}
-            </p>
-          </div>
-          {% if video.status == 'error' %}<span class="sf-pill pill-expired">{% if ar %}خطأ{% else %}Error{% endif %}</span>
-          {% elif video.id in storage_countdown.video_ids %}<span class="sf-pill pill-expired">{% if ar %}سيُحذف <bdi dir="ltr">{{ storage_countdown.delete_at|date:"j/n" }}</bdi>{% else %}Deleted {{ storage_countdown.delete_at|date:"j M" }}{% endif %}</span>
-          {% elif not has_annual_plan %}<span class="sf-pill pill-warn">{% if ar %}متوقف{% else %}Paused{% endif %}</span>{% endif %}
-          {% if video.storage == 'r2' %}
-          {% if has_annual_plan and video.status == 'ready' %}
-          <select class="vu-select vu-item__select" data-vu-attach aria-label="{% if ar %}المشروع{% else %}Project{% endif %}">
-            <option value="">{% if ar %}غير مضاف لمشروع{% else %}Not on a project{% endif %}</option>
-            {% for project in projects %}<option value="{{ project.id|stringformat:'d' }}" {% if project.id == video.project_id %}selected{% endif %}>{{ project.title }}</option>{% endfor %}
-          </select>
-          {% endif %}
-          <button type="button" class="vu-delete" data-vu-delete>{% if ar %}حذف{% else %}Delete{% endif %}</button>
-          {% endif %}
+      <div class="vu-o3">{% include "dashboard/_upload_videos.html" %}</div>
+    </div>
+
+    <aside class="vu-col vu-col--side">
+      <!-- Storage -->
+      <section class="sf-card vu-storage vu-o2" aria-labelledby="storage-title">
+        <div class="vu-storage__head">
+          <h2 id="storage-title" class="vu-side-title">{% if ar %}المساحة{% else %}Storage{% endif %}</h2>
+          <span class="vu-storage__of" dir="ltr">{{ storage_used_label }} / {{ storage_quota_label }}</span>
         </div>
-        {% endfor %}
-      </div>
-    </section>
-    {% endif %}
+        <p class="vu-storage__free"><span class="sf-num" dir="ltr">{{ storage_free_label }}</span> {% if ar %}متاحة{% else %}free{% endif %}</p>
+        <div class="vu-meter {% if storage_used_pct >= 97 %}is-full{% elif storage_used_pct >= 85 %}is-high{% endif %}" aria-hidden="true"><span style="width: {{ storage_used_pct }}%;"></span></div>
+        {% if storage_packs %}
+        <ul class="vu-packs">
+          {% for pack in storage_packs %}
+          <li>
+            <span>{% if ar %}+10 جيجابايت · {% if pack.ended %}انتهت في{% elif pack.upcoming %}تبدأ في{% else %}حتى{% endif %} <bdi dir="ltr">{% if pack.upcoming %}{{ pack.starts_at|date:"j/n/Y" }}{% else %}{{ pack.expires_at|date:"j/n/Y" }}{% endif %}</bdi>{% else %}+10 GB · {% if pack.ended %}ended{% elif pack.upcoming %}starts{% else %}until{% endif %} {% if pack.upcoming %}{{ pack.starts_at|date:"j M Y" }}{% else %}{{ pack.expires_at|date:"j M Y" }}{% endif %}{% endif %}</span>
+            {% if pack.can_renew %}<a href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}?renew={{ pack.pk|stringformat:'d' }}">{% if ar %}جدّد سنة{% else %}Renew{% endif %}</a>{% elif pack.renewed %}<b>{% if ar %}تم التجديد{% else %}Renewed{% endif %}</b>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        <div class="vu-more">
+          <p class="vu-more__title">{% if ar %}محتاج مساحة أكبر؟{% else %}Need more room?{% endif %}</p>
+          <p class="vu-more__text">{% if ar %}زوّد 10 جيجابايت مقابل {% price 'storage_10gb' %} جنيه في السنة، فوق مساحة باقتك. يمكنك شراؤها أكثر من مرة.{% else %}Add 10 GB for {% price 'storage_10gb' %} EGP a year, on top of your plan. You can add it more than once.{% endif %}</p>
+          <a id="vu-buy-storage" href="{% if ar %}{% url 'arabic_manual_payment' 'storage_10gb' %}{% else %}{% url 'manual_payment' 'storage_10gb' %}{% endif %}" class="vu-btn vu-btn--quiet vu-btn--block"><i data-lucide="plus"></i>{% if ar %}زوّد 10 جيجابايت{% else %}Add 10 GB{% endif %}</a>
+        </div>
+      </section>
 
+      <!-- How it works -->
+      <section class="vu-how vu-o4" aria-labelledby="how-title">
+        <h2 id="how-title" class="vu-side-title">{% if ar %}طريقة العمل{% else %}How it works{% endif %}</h2>
+        <ol class="vu-how__steps">
+          <li><b>{% if ar %}اختر الفيديو.{% else %}Choose a video.{% endif %}</b> {% if ar %}من الكمبيوتر أو الموبايل، حتى ساعة.{% else %}From your computer or phone, up to an hour long.{% endif %}</li>
+          <li><b>{% if ar %}نجهّزه للويب.{% else %}We get it ready for the web.{% endif %}</b> {% if ar %}إذا كان أعلى من 1080p نضغطه على جهازك قبل الرفع. أبقِ الصفحة مفتوحة حتى ينتهي.{% else %}Anything above 1080p is compressed on your device first. Keep the page open until it finishes.{% endif %}</li>
+          <li><b>{% if ar %}يعمل في معرضك.{% else %}It plays on your portfolio.{% endif %}</b> {% if ar %}أضفه إلى مشروع، ويعمل هناك بمشغّلنا بدون إعلانات.{% else %}Put it on a project and it plays there in our own player, with no ads.{% endif %}</li>
+        </ol>
+        <p class="vu-how__fine">{% if ar %}الرفع جزء من باقتك السنوية. إذا انتهت الباقة تتوقف الفيديوهات، وتُحذف بعد {{ retention_days }} يومًا إن لم تجدّد.{% else %}Uploads are part of your annual plan. If it ends, your videos stop playing and are deleted after {{ retention_days }} days unless you renew.{% endif %}</p>
+      </section>
+    </aside>
   </div>
+  {% endif %}
 </div>
 {% endwith %}
