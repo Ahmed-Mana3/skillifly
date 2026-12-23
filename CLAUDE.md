@@ -16,7 +16,7 @@ D:\skillifly_dev\venv\Scripts\python.exe manage.py migrate
 D:\skillifly_dev\venv\Scripts\python.exe manage.py test          # all tests
 D:\skillifly_dev\venv\Scripts\python.exe manage.py test payments # one app
 D:\skillifly_dev\venv\Scripts\python.exe manage.py test core.tests.SomeTestCase.test_method  # single test
-D:\skillifly_dev\venv\Scripts\python.exe manage.py provision_ssl # custom-domain SSL (prod)
+D:\skillifly_dev\venv\Scripts\python.exe manage.py provision_ssl # custom-domain SSL (old VPS only)
 ```
 
 There's no lint or typecheck config. Verify changes with `manage.py test`. In dev, Celery runs
@@ -77,6 +77,11 @@ checks every theme has it once). One visit = one tab; `visitor_id` recognises a 
 the owner (signed in, or any browser that opened Insights). `analytics/insights.py` computes the page, `analytics/sources.py` names the
 source: rows with an empty `landing_page` are older and hold the portfolio's own URL in `referer`. Event types: `project_click`,
 `video_watch`, `contact_click`. Bump `?v=` in `tracker.html` when the script changes.
+
+**Custom domains** (`/dashboard/domain/`, `core/domains.py`): a domain works when its DNS points at Vercel **and** it is on our Vercel
+project. With `VERCEL_API_TOKEN` the page adds it, shows the exact record and checks it on every visit; the daily cron rechecks all
+of them and keeps `CustomDomain.is_active` true to life. Without the token only DNS is checked: run `vercel domains add <domain> skillifly`
+and tick "is active" in the admin. `provision_ssl` is for the old VPS only. Tests: `core.test_domains`.
 
 **Uploaded videos (R2, annual plan only):** `core/r2_video.py` (signed links, multipart upload, delete) and
 `core/video_access.py` (who may play, 60-day countdown after the annual plan ends, cleanup). The bucket

@@ -94,8 +94,8 @@ set and deployed. `KASHIER_*` is not used by the code. The paragraph below is th
 **Limits on Vercel to know about**
 - A request body is limited to 4.5 MB, so an image upload larger than that is refused (on the VPS
   Nginx allowed more). Video uploads go straight to Cloudflare Stream and are not affected.
-- No certbot: users' custom domains would have to be added to the Vercel project instead
-  (`provision_ssl` does nothing there).
+- No certbot: users' custom domains are added to the Vercel project by `core/domains.py` (needs
+  `VERCEL_API_TOKEN`); `provision_ssl` does nothing there.
 - No scheduled jobs are set up (nudge emails stay on the VPS only, so nobody gets them twice).
 - The `r2.dev` media address is Cloudflare's development address (rate-limited). For real traffic
   connect a custom domain to the bucket (needs a domain on Cloudflare) and set `R2_MEDIA_DOMAIN`.

@@ -477,7 +477,7 @@ class CleanupTests(TestCase):
         with mock.patch.object(r2_video, '_call', FakeR2()):
             response = self.client.get(reverse('video_cleanup_task'), headers={'Authorization': 'Bearer s3cret'})
         self.assertEqual(response.json(), {'expired': {'deleted': 1, 'failed': 0}, 'overflow': {'deleted': 0, 'failed': 0},
-                                           'abandoned': {'deleted': 1, 'failed': 0}})
+                                           'abandoned': {'deleted': 1, 'failed': 0}, 'domains': {}})
         self.assertEqual(self.left(), self.keep())
 
     def test_cron_url_is_closed_to_everyone_else(self):

@@ -393,32 +393,38 @@ class SEOSettingsForm(forms.ModelForm):
         }
 
 class CustomDomainForm(forms.ModelForm):
-    domain = forms.CharField(
-        widget=forms.TextInput(attrs={
-            'class': 'sf-input',
-            'placeholder': 'e.g. portfolio.yourname.com',
-        }),
-        help_text="Enter your custom domain without http:// or https://"
-    )
+    domain = forms.CharField(max_length=300, required=False, widget=forms.TextInput(attrs={
+        'placeholder': 'johndoe.com', 'dir': 'ltr', 'autocapitalize': 'none', 'spellcheck': 'false', 'inputmode': 'url'}))
 
     class Meta:
         model = CustomDomain
         fields = ['domain']
 
+    def __init__(self, *args, arabic=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.arabic = arabic
+
     def clean_domain(self):
-        domain = self.cleaned_data.get('domain', '').lower().strip()
-        # Basic validation: remove http://, https://, and trailing slashes
-        domain = domain.replace('http://', '').replace('https://', '').split('/')[0]
-        
-        if not domain:
-            raise forms.ValidationError("Please enter a valid domain name.")
-        
-        # Prevent people from trying to use the main domain as their custom domain
-        main_domains = ['skillifly.cloud', 'localhost', '127.0.0.1']
-        if any(domain == d or domain.endswith('.' + d) for d in main_domains):
-            raise forms.ValidationError("You cannot use this domain as a custom domain.")
-            
-        return domain
+        """'https://Omar.com/work' -> 'omar.com'; Arabic names in the form browsers send them (xn--...)."""
+        from core.domains import DOMAIN_RE
+        from core.middleware import CustomDomainMiddleware
+
+        def refuse(english, arabic):
+            raise forms.ValidationError(arabic if self.arabic else english)
+
+        name = self.cleaned_data.get('domain', '').lower().strip()
+        name = name.split('://')[-1].split('/')[0].split('?')[0].split(':')[0].rstrip('.')
+        try:
+            name = name.encode('idna').decode('ascii')
+        except UnicodeError:
+            name = ''
+        if not DOMAIN_RE.fullmatch(name):
+            refuse("Enter a valid domain, such as johndoe.com.", "اكتب نطاقًا صحيحًا، مثل johndoe.com.")
+        if name in CustomDomainMiddleware.MAIN_DOMAINS or name.endswith(('.skillifly.cloud', '.vercel.app', '.lvh.me')):
+            refuse("This is not a domain of your own.", "هذا ليس نطاقًا خاصًا بك.")
+        if CustomDomain.objects.filter(domain=name).exclude(pk=self.instance.pk).exists():
+            refuse("Another Skillifly account uses this domain.", "هذا النطاق مستخدم في حساب آخر على Skillifly.")
+        return name
 
 class DiscountCodeForm(forms.ModelForm):
     class Meta:

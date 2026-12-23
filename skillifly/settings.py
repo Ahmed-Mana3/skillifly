@@ -506,6 +506,11 @@ R2_ENDPOINT_URL = os.environ.get("R2_ENDPOINT_URL", "") or f"https://{R2_ACCOUNT
 VIDEO_ANNUAL_VIDEOS = int(os.environ.get("VIDEO_ANNUAL_VIDEOS", "10"))
 # Days a lapsed annual subscriber has to renew before their uploads are deleted.
 VIDEO_RETENTION_DAYS = int(os.environ.get("VIDEO_RETENTION_DAYS", "60"))
+# Custom domains are added to our Vercel project with this token (core/domains.py). Empty = by hand, `vercel domains add <domain> skillifly`.
+# The two ids are not secret; Vercel sets VERCEL_PROJECT_ID itself.
+VERCEL_API_TOKEN = os.environ.get("VERCEL_API_TOKEN", "").strip()
+VERCEL_PROJECT_ID = os.environ.get("VERCEL_PROJECT_ID") or "prj_8d4j0W7idPhSxyQ80GPUK1cuss7l"
+VERCEL_TEAM_ID = os.environ.get("VERCEL_TEAM_ID") or "team_klMTrlhpebqNm3S8pl1NTMni"
 # Vercel Cron sends this as "Authorization: Bearer ..." to the daily cleanup URL. Empty = the URL refuses everyone.
 CRON_SECRET = os.environ.get("CRON_SECRET", "")
 

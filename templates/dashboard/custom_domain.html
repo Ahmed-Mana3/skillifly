@@ -1,223 +1,139 @@
 {% extends "core/base.html" %}
 {% load static %}
+{# The creator's own domain, both languages. States and the DNS record: core/domains.py. #}
 
-{% block title %}Custom Domain — Skillifly{% endblock %}
+{% block title %}{% if is_arabic_page %}النطاق الخاص — Skillifly{% else %}Custom Domain — Skillifly{% endif %}{% endblock %}
+{% block ambient_orbs %}{% endblock %}
 
 {% block extra_head %}
+{% if is_arabic_page %}<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap" rel="stylesheet">{% endif %}
+<script defer src="{% static 'js/vendor/lucide.min.js' %}"></script>
+{% include "dashboard/_dash_system.html" %}
 <style>
-    .glass-card {
-        background: rgba(255, 255, 255, 0.7);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border: 1px solid rgba(255, 255, 255, 0.3);
-    }
-    
-    .gradient-border {
-        position: relative;
-        border: 1px solid transparent;
-        background-clip: padding-box;
-    }
-    
-    .gradient-border::before {
-        content: '';
-        position: absolute;
-        top: 0; right: 0; bottom: 0; left: 0;
-        z-index: -1;
-        margin: -1px;
-        border-radius: inherit;
-        background: linear-gradient(135deg, #3B82F6, #8B5CF6, #EC4899);
-    }
-
-    .sf-input {
-        width: 100%;
-        padding: 0.875rem 1.25rem;
-        border-radius: 1rem;
-        border: 1px solid #E2E8F0;
-        background: white;
-        transition: all 0.3s ease;
-        font-size: 0.95rem;
-        font-weight: 500;
-    }
-
-    .sf-input:focus {
-        outline: none;
-        border-color: #3B82F6;
-        box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
-    }
-
-    .dns-code {
-        font-family: 'JetBrains Mono', 'Fira Code', monospace;
-        background: #F8FAFC;
-        padding: 0.5rem 0.75rem;
-        border-radius: 0.75rem;
-        border: 1px solid #E2E8F0;
-        font-size: 0.85rem;
-        color: #1E293B;
-        font-weight: 600;
-        word-break: break-all;
-    }
-
-    @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-
-    .animate-fade-in {
-        animation: fadeIn 0.5s ease forwards;
-    }
+  .cd-page { max-width: 46rem; margin: 0 auto; padding: 32px 20px 72px; }
+  .cd-page a { text-decoration: none; }
+  .cd-page svg.lucide { width: 16px; height: 16px; flex: none; }
+  .cd-back { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; font-size: 13.5px; font-weight: 700; color: #475569; }
+  .cd-back:hover { color: #6d28d9; }
+  [dir="rtl"] .cd-back svg { transform: scaleX(-1); }
+  .cd-page h1 { font-size: 30px; line-height: 1.25; font-weight: 800; margin: 6px 0 4px; }
+  .cd-lead { font-size: 15px; font-weight: 500; line-height: 1.6; color: #475569; }
+  .cd-card { margin-top: 20px; padding: 24px; }
+  .cd-card h2 { font-size: 17px; font-weight: 800; line-height: 1.5; color: #0f172a; }
+  .cd-text { margin-top: 4px; font-size: 14px; font-weight: 500; line-height: 1.75; color: #475569; overflow-wrap: anywhere; }
+  .cd-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .cd-head .name { font-size: 18px; font-weight: 800; color: #0f172a; overflow-wrap: anywhere; }
+  .cd-page .sf-pill { font-size: 12.5px; letter-spacing: 0; text-transform: none; }
+  .cd-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .cd-row input { flex: 1 1 220px; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; font-size: 16px; font-weight: 600; color: #0f172a; direction: ltr; }
+  [dir="rtl"] .cd-row input { text-align: right; }
+  .cd-row input:focus-visible { outline: 3px solid #c4b5fd; border-color: #7c3aed; }
+  .cd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; font-size: 14px; font-weight: 700; color: #0f172a; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+  .cd-btn:hover { background: #f5f3ff; border-color: #a78bfa; }
+  .cd-btn.is-main { background: #7c3aed; border-color: #7c3aed; color: #fff; } .cd-btn.is-main:hover { background: #6d28d9; }
+  .cd-error { margin-top: 10px; font-size: 13.5px; font-weight: 700; color: #b91c1c; }
+  .cd-record { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; margin: 14px 0 0; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; }
+  .cd-record > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; gap: 0 14px; padding: 6px 8px 6px 16px; min-height: 56px; }
+  [dir="rtl"] .cd-record > div { padding: 6px 16px 6px 8px; }
+  .cd-record > div + div { border-top: 1px solid #e2e8f0; }
+  .cd-record dt { font-size: 13.5px; font-weight: 600; color: #475569; }
+  .cd-record dd { margin: 0; font-size: 15px; font-weight: 700; color: #0f172a; overflow-wrap: anywhere; direction: ltr; }
+  [dir="rtl"] .cd-record dd { text-align: right; }
+  .cd-record button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; font-size: 13.5px; font-weight: 700; color: #6d28d9; cursor: pointer; }
+  .cd-record button:hover { background: #f5f3ff; }
+  .cd-tips { margin: 14px 0 0; padding-inline-start: 20px; list-style: disc; font-size: 13.5px; font-weight: 500; line-height: 1.8; color: #475569; }
+  .cd-off { margin-top: 22px; text-align: center; }
+  .cd-off button { min-height: 44px; padding: 0 14px; border: 0; background: none; font-size: 13.5px; font-weight: 700; color: #b91c1c; cursor: pointer; } .cd-off button:hover { text-decoration: underline; }
+  .cd-page h2 { font-family: 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0; }
+  [dir="rtl"] .cd-page, [dir="rtl"] .cd-page :is(h1, h2, button, input) { font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; letter-spacing: 0; }
+  @media (max-width: 639px) { .cd-page { padding-inline: 16px; } .cd-card { padding: 18px 16px; } .cd-btn { width: 100%; } }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
-    
-    <!-- Back Button -->
-    <a href="{% url 'dashboard' %}" class="inline-flex items-center gap-2 text-slate-500 hover:text-black transition-colors mb-6 sm:mb-8 group">
-        <svg class="w-4 h-4 sm:w-5 sm:h-5 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-        </svg>
-        <span class="font-bold text-xs sm:text-sm">Back to Dashboard</span>
-    </a>
+<div class="dash">
+<div class="cd-page">
+  <a class="cd-back" href="{% if is_arabic_page %}{% url 'arabic_dashboard' %}{% else %}{% url 'dashboard' %}{% endif %}"><i data-lucide="arrow-left"></i>{% if is_arabic_page %}لوحة التحكم{% else %}Dashboard{% endif %}</a>
+  <h1>{% if is_arabic_page %}النطاق الخاص{% else %}Custom Domain{% endif %}</h1>
+  <p class="cd-lead">{% if is_arabic_page %}افتح معرضك من عنوانك الخاص بدلًا من skillifly.cloud.{% else %}Open your portfolio from your own address instead of skillifly.cloud.{% endif %}</p>
 
-    <div class="animate-fade-in">
-        <div class="glass-card rounded-[2rem] p-6 sm:p-10 shadow-2xl overflow-hidden relative">
-            <!-- Decorative background -->
-            <div class="absolute -top-24 -right-24 w-64 h-64 bg-blue-500/5 rounded-full blur-3xl pointer-events-none"></div>
-            <div class="absolute -bottom-24 -left-24 w-64 h-64 bg-purple-500/5 rounded-full blur-3xl pointer-events-none"></div>
-
-            <div class="relative z-10">
-                <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 mb-10">
-                    <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-blue-500 via-purple-600 to-pink-500 flex items-center justify-center shadow-xl shadow-blue-500/20">
-                        <svg class="w-7 h-7 sm:w-8 sm:h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9" />
-                        </svg>
-                    </div>
-                    <div>
-                        <h1 class="text-2xl sm:text-3xl font-bold text-black" style="font-family: 'Syne', sans-serif;">Custom Domain</h1>
-                        <p class="text-slate-500 text-sm sm:text-base font-medium">Build your personal brand on your own domain.</p>
-                    </div>
-                </div>
-
-                <form method="POST" class="space-y-10">
-                    {% csrf_token %}
-                    
-                    <div class="space-y-6">
-                        <div>
-                            <label class="block text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-3">Your Domain Name</label>
-                            <div class="relative group">
-                                {{ form.domain }}
-                                <div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.828a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-                                    </svg>
-                                </div>
-                            </div>
-                            <p class="text-[11px] text-slate-400 mt-2.5 font-medium italic">Example: <span class="text-slate-600 font-bold">portfolio.johndoe.com</span> or <span class="text-slate-600 font-bold">johndoe.com</span></p>
-                        </div>
-
-                        <div class="p-6 sm:p-8 rounded-[1.5rem] bg-slate-50 border border-slate-100 space-y-6">
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-3">
-                                    <span class="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center text-sm font-bold">DNS</span>
-                                    <h3 class="text-sm font-bold text-slate-800 uppercase tracking-widest">Setup Instructions</h3>
-                                </div>
-                            </div>
-                            
-                            <p class="text-sm text-slate-600 leading-relaxed font-medium">
-                                Choose the record type based on your domain setup:
-                            </p>
-
-                            <div class="space-y-4">
-                                <!-- A Record for Root -->
-                                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200">
-                                    <p class="text-[10px] font-black text-blue-500 uppercase mb-3">Option 1: Root Domain (e.g. johndoe.com)</p>
-                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-                                        <div>
-                                            <p class="text-[9px] font-bold text-slate-400 uppercase mb-1">Type</p>
-                                            <p class="dns-code">A</p>
-                                        </div>
-                                        <div>
-                                            <p class="text-[9px] font-bold text-slate-400 uppercase mb-1">Host</p>
-                                            <p class="dns-code">@</p>
-                                        </div>
-                                        <div>
-                                            <p class="text-[9px] font-bold text-slate-400 uppercase mb-1">Value</p>
-                                            <p class="dns-code">{{ server_ip }}</p>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- CNAME for Subdomain -->
-                                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200">
-                                    <p class="text-[10px] font-black text-purple-500 uppercase mb-3">Option 2: Subdomain (e.g. portfolio.johndoe.com)</p>
-                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-                                        <div>
-                                            <p class="text-[9px] font-bold text-slate-400 uppercase mb-1">Type</p>
-                                            <p class="dns-code">CNAME</p>
-                                        </div>
-                                        <div>
-                                            <p class="text-[9px] font-bold text-slate-400 uppercase mb-1">Host</p>
-                                            <p class="dns-code">portfolio</p>
-                                        </div>
-                                        <div>
-                                            <p class="text-[9px] font-bold text-slate-400 uppercase mb-1">Value</p>
-                                            <p class="dns-code">skillifly.cloud</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="flex items-start gap-3 p-4 rounded-xl bg-blue-50 border border-blue-100">
-                                <svg class="w-5 h-5 text-blue-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                                <p class="text-xs text-blue-700 leading-relaxed font-medium">
-                                    <strong>SSL/HTTPS:</strong> Once DNS is verified, our system will automatically provision a secure certificate for your domain. This may take up to 10 minutes.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="pt-4 flex flex-col sm:flex-row gap-4">
-                        <button type="submit" name="action" value="save" class="flex-1 btn-primary py-4 rounded-2xl text-base font-bold shadow-xl shadow-blue-500/20 hover:shadow-blue-500/40 transition-all flex items-center justify-center gap-2">
-                            <span>Save Domain</span>
-                        </button>
-                        {% if custom_domain.domain %}
-                        <button type="submit" name="action" value="verify" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-4 rounded-2xl text-base font-bold shadow-xl shadow-emerald-500/20 hover:shadow-emerald-500/40 transition-all flex items-center justify-center gap-2">
-                            <span>Verify DNS Now</span>
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                        </button>
-                        {% endif %}
-                    </div>
-                </form>
-
-                {% if custom_domain.domain %}
-                <div class="mt-8 pt-8 border-t border-slate-100">
-                    <div class="flex items-center justify-between mb-4">
-                        <div class="flex items-center gap-3">
-                            <div class="w-3 h-3 rounded-full {% if custom_domain.is_active %}bg-emerald-500 animate-pulse{% else %}bg-amber-500{% endif %}"></div>
-                            <span class="text-sm font-bold text-slate-700">
-                                Status: {% if custom_domain.is_active %}Live & Verified{% else %}Pending Verification{% endif %}
-                            </span>
-                        </div>
-                        {% if custom_domain.is_active %}
-                        <a href="http://{{ custom_domain.domain }}" target="_blank" class="text-sm font-bold text-blue-600 hover:underline flex items-center gap-1">
-                            Visit Site
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                            </svg>
-                        </a>
-                        {% endif %}
-                    </div>
-                    {% if custom_domain.dns_verified_at %}
-                    <p class="text-[10px] text-slate-400 font-medium uppercase tracking-wider">Last verified: {{ custom_domain.dns_verified_at|date:"M d, Y H:i" }}</p>
-                    {% endif %}
-                </div>
-                {% endif %}
-            </div>
-        </div>
+  {% if status %}
+  <section class="sf-card cd-card">
+    <div class="cd-head">
+      <bdi class="name" dir="ltr">{{ custom_domain.domain }}</bdi>
+      {% if status.state == 'live' %}<span class="sf-pill pill-active">{% if is_arabic_page %}يعمل{% else %}Live{% endif %}</span>
+      {% elif status.state == 'taken' %}<span class="sf-pill pill-expired">{% if is_arabic_page %}لا يمكن ربطه{% else %}Can’t be connected{% endif %}</span>
+      {% elif status.state == 'unknown' %}<span class="sf-pill pill-warn">{% if is_arabic_page %}لم نتمكن من الفحص{% else %}Not checked{% endif %}</span>
+      {% elif status.state == 'waiting' %}<span class="sf-pill pill-brand">{% if is_arabic_page %}قيد التفعيل{% else %}Being connected{% endif %}</span>
+      {% else %}<span class="sf-pill pill-warn">{% if is_arabic_page %}ينقصه إعداد DNS{% else %}Needs a DNS record{% endif %}</span>{% endif %}
     </div>
+
+    {% if status.state == 'live' %}
+    <p class="cd-text">{% if is_arabic_page %}معرضك يفتح الآن من هذا العنوان. إذا ربطته للتو، فقد تحتاج شهادة الأمان إلى بضع دقائق.{% else %}Your portfolio opens at this address. If you connected it just now, the security certificate can take a few minutes.{% endif %}</p>
+    <div class="cd-row"><a class="cd-btn is-main" href="https://{{ custom_domain.domain }}/" target="_blank" rel="noopener">{% if is_arabic_page %}افتح معرضك{% else %}Open your portfolio{% endif %}</a></div>
+
+    {% elif status.state == 'taken' %}
+    <p class="cd-text">{% if is_arabic_page %}هذا النطاق مستخدم في مكان آخر على Vercel أو غير مقبول. تأكد من كتابته، أو احذفه من المشروع الآخر ثم افحص مرة أخرى.{% else %}This domain is in use elsewhere on Vercel, or is not accepted. Check the spelling, or remove it from the other project and check again.{% endif %}</p>
+
+    {% elif status.state == 'waiting' %}
+    <p class="cd-text">{% if is_arabic_page %}إعداد DNS صحيح، ولا يلزمك شيء آخر. سيُكمل فريقنا ربط النطاق.{% else %}Your DNS is right and there is nothing left for you to do. Our team will finish connecting the domain.{% endif %}</p>
+
+    {% elif status.state == 'unknown' %}
+    <p class="cd-text">{% if is_arabic_page %}لم نتمكن من فحص النطاق الآن. حاول مرة أخرى بعد دقيقة. هذا هو السجل المطلوب:{% else %}We couldn’t check the domain right now. Try again in a minute. This is the record it needs:{% endif %}</p>
+    {% include "dashboard/_dns_record.html" with record=status.record %}
+
+    {% else %}
+    <p class="cd-text">{% if is_arabic_page %}افتح إعدادات DNS في الموقع الذي اشتريت منه النطاق، وأضف {% if status.ownership %}هذه السجلات{% else %}هذا السجل{% endif %}:{% else %}Open the DNS settings where you bought the domain and add {% if status.ownership %}these records{% else %}this record{% endif %}:{% endif %}</p>
+    {% include "dashboard/_dns_record.html" with record=status.record %}
+    {% for record in status.ownership %}{% include "dashboard/_dns_record.html" %}{% endfor %}
+    <ul class="cd-tips">
+      {% if status.address and status.state == 'dns' %}<li>{% if is_arabic_page %}النطاق يشير الآن إلى <bdi dir="ltr">{{ status.address }}</bdi>. احذف أي سجل A أو AAAA أو CNAME قديم له المضيف نفسه.{% else %}The domain points to {{ status.address }} now. Delete any old A, AAAA or CNAME record with the same host.{% endif %}</li>{% endif %}
+      {% if status.ownership %}<li>{% if is_arabic_page %}سجل TXT يثبت أن النطاق لك، لأنه مستخدم في حساب آخر على Vercel.{% else %}The TXT record proves the domain is yours, because another Vercel account uses it.{% endif %}</li>{% endif %}
+      <li>{% if is_arabic_page %}إذا كنت تستخدم Cloudflare، فاختر «DNS only» لهذا السجل.{% else %}On Cloudflare, set this record to “DNS only”.{% endif %}</li>
+      <li>{% if is_arabic_page %}يصل التغيير عادةً خلال دقائق، وقد يستغرق حتى 48 ساعة.{% else %}The change usually arrives within minutes, but can take up to 48 hours.{% endif %}</li>
+    </ul>
+    {% endif %}
+
+    {% if status.state != 'live' and status.state != 'waiting' %}
+    <div class="cd-row"><a class="cd-btn is-main" href="{{ request.path }}"><i data-lucide="refresh-cw"></i>{% if is_arabic_page %}افحص الآن{% else %}Check now{% endif %}</a></div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="sf-card cd-card">
+    <h2><label for="id_domain">{% if custom_domain.domain %}{% if is_arabic_page %}غيّر النطاق{% else %}Change the domain{% endif %}{% elif is_arabic_page %}اكتب نطاقك{% else %}Enter your domain{% endif %}</label></h2>
+    <p class="cd-text">{% if is_arabic_page %}نطاق اشتريته، مثل <bdi dir="ltr">johndoe.com</bdi>، أو جزء منه مثل <bdi dir="ltr">portfolio.johndoe.com</bdi>.{% if not custom_domain.domain %} بعد الحفظ سنعرض لك السجل الذي تضيفه.{% endif %}{% else %}One you have bought, such as johndoe.com, or a part of it such as portfolio.johndoe.com.{% if not custom_domain.domain %} After you save it, we show you the record to add.{% endif %}{% endif %}</p>
+    <form method="post">
+      {% csrf_token %}
+      <div class="cd-row">
+        {{ form.domain }}
+        <button type="submit" class="cd-btn{% if not custom_domain.domain %} is-main{% endif %}">{% if is_arabic_page %}احفظ{% else %}Save{% endif %}</button>
+      </div>
+      {% for error in form.domain.errors %}<p class="cd-error" role="alert">{{ error }}</p>{% endfor %}
+    </form>
+  </section>
+
+  {% if custom_domain.domain %}
+  <form class="cd-off" method="post" id="cd-off">
+    {% csrf_token %}<input type="hidden" name="action" value="remove">
+    <button type="submit">{% if is_arabic_page %}افصل النطاق{% else %}Disconnect this domain{% endif %}</button>
+  </form>
+  {% endif %}
 </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const ar = {{ is_arabic_page|yesno:"true,false" }}, off = document.getElementById('cd-off');
+  if (window.lucide) lucide.createIcons();
+  if (off) off.addEventListener('submit', e => {
+    if (!confirm(ar ? 'لن يفتح معرضك من هذا النطاق بعد الآن. هل تريد فصله؟' : 'Your portfolio will no longer open at this domain. Disconnect it?')) e.preventDefault();
+  });
+  document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
+    const idle = button.textContent;
+    try { await navigator.clipboard.writeText(button.dataset.copy); } catch (e) { return; }
+    button.textContent = ar ? 'تم النسخ' : 'Copied';
+    setTimeout(() => { button.textContent = idle; }, 1500);
+  }));
+});
+</script>
 {% endblock %}

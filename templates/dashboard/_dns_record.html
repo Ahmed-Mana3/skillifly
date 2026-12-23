@@ -1,0 +1,6 @@
+{# One DNS record to copy, as the three boxes a registrar asks for. #}
+<dl class="cd-record">
+  <div><dt>{% if is_arabic_page %}النوع (Type){% else %}Type{% endif %}</dt><dd>{{ record.type }}</dd><span></span></div>
+  <div><dt>{% if is_arabic_page %}المضيف (Host){% else %}Host or Name{% endif %}</dt><dd>{{ record.host }}</dd><button type="button" data-copy="{{ record.host }}">{% if is_arabic_page %}انسخ{% else %}Copy{% endif %}</button></div>
+  <div><dt>{% if is_arabic_page %}القيمة (Value){% else %}Value{% endif %}</dt><dd>{{ record.value }}</dd><button type="button" data-copy="{{ record.value }}">{% if is_arabic_page %}انسخ{% else %}Copy{% endif %}</button></div>
+</dl>

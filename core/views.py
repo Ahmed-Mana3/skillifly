@@ -139,163 +139,50 @@ def arabic_seo_settings_view(request):
 
 @login_required
 def custom_domain_view(request):
-    """View to manage Custom Domains"""
-    # Pro Check
-    payment = UserPayment.objects.filter(user=request.user, status='paid').last()
-    has_active_payment = payment is not None and payment.is_active
-    
-    if not has_active_payment:
-        messages.warning(request, "Custom Domains are a Pro feature. Upgrade your plan to access them.")
-        return redirect('payment')
+    """Connect the creator's own domain (core/domains.py does the work with Vercel)."""
+    return _custom_domain_page(request, arabic=False)
 
-    from .models import CustomDomain
-    from .forms import CustomDomainForm
-    import socket
-
-    custom_domain, created = CustomDomain.objects.get_or_create(user=request.user, defaults={'domain': ''})
-    
-    # The actual IP of the Skillifly VPS
-    server_ip = '156.67.217.227'
-
-    if request.method == 'POST':
-        action = request.POST.get('action')
-        
-        if action == 'verify':
-            if not custom_domain.domain:
-                messages.error(request, "Please set a domain first.")
-            else:
-                try:
-                    # Check if domain resolves to our server IP (A record)
-                    # or to skillifly.cloud (CNAME record)
-                    resolved_ip = socket.gethostbyname(custom_domain.domain)
-                    skillifly_ip = socket.gethostbyname('skillifly.cloud')
-                    
-                    if resolved_ip == server_ip or resolved_ip == skillifly_ip:
-                        custom_domain.is_active = True
-                        custom_domain.dns_verified_at = timezone.now()
-                        custom_domain.save()
-                        
-                        # Trigger SSL provisioning in production
-                        if not settings.DEBUG:
-                            import subprocess
-                            try:
-                                subprocess.Popen(
-                                    ['sudo', 'python', 'manage.py', 'provision_ssl', custom_domain.domain],
-                                    cwd=settings.BASE_DIR,
-                                    stdout=subprocess.DEVNULL,
-                                    stderr=subprocess.DEVNULL,
-                                )
-                                logger.info('SSL provisioning triggered for %s', custom_domain.domain)
-                            except Exception as e:
-                                logger.warning('Could not trigger SSL provisioning for %s: %s', custom_domain.domain, e)
-                        
-                        messages.success(request, f"DNS Verified! Your portfolio is now live at {custom_domain.domain}. SSL certificate is being provisioned automatically.")
-                    else:
-                        messages.warning(request, f"DNS check failed. {custom_domain.domain} currently points to {resolved_ip}, but it should point to {server_ip}. Please update your DNS records.")
-                except socket.gaierror:
-                    messages.error(request, f"Could not resolve {custom_domain.domain}. Please check your DNS settings and try again in a few minutes.")
-            return redirect('custom_domain')
-
-        form = CustomDomainForm(request.POST, instance=custom_domain)
-        if form.is_valid():
-            domain_obj = form.save()
-            # Reset verification status on domain change
-            domain_obj.is_active = False
-            domain_obj.dns_verified_at = None
-            domain_obj.save()
-            messages.success(request, "Custom domain updated! Please follow the DNS setup instructions and click Verify.")
-            return redirect('custom_domain')
-    else:
-        form = CustomDomainForm(instance=custom_domain)
-
-    context = {
-        'form': form,
-        'custom_domain': custom_domain,
-        'server_ip': server_ip,
-    }
-    return render(request, 'dashboard/custom_domain.html', context)
 
 @login_required(login_url='arabic_signin')
 def arabic_custom_domain_view(request):
-    """View to manage Custom Domains (Arabic RTL version)"""
-    # Pro Check
-    payment = UserPayment.objects.filter(user=request.user, status='paid').last()
-    has_active_payment = payment is not None and payment.is_active
+    return _custom_domain_page(request, arabic=True)
 
-    if not has_active_payment:
-        messages.warning(request, "النطاقات المخصصة من مزايا خطة Pro. قم بترقية خطتك للوصول إليها.")
-        return redirect('arabic_payment')
 
-    from .models import CustomDomain
+def _custom_domain_page(request, arabic):
+    from . import domains
     from .forms import CustomDomainForm
-    import socket
+    from .models import CustomDomain
 
-    custom_domain, created = CustomDomain.objects.get_or_create(user=request.user, defaults={'domain': ''})
+    payment = UserPayment.objects.filter(user=request.user, status='paid').last()
+    if not (payment and payment.is_active):
+        messages.warning(request, "النطاق الخاص من مزايا خطة Pro. قم بترقية خطتك للوصول إليه." if arabic else
+                         "Custom Domains are a Pro feature. Upgrade your plan to access them.")
+        return redirect('arabic_payment' if arabic else 'payment')
 
-    # The actual IP of the Skillifly VPS
-    server_ip = '156.67.217.227'
+    page = 'arabic_custom_domain' if arabic else 'custom_domain'
+    custom_domain, _ = CustomDomain.objects.get_or_create(user=request.user, defaults={'domain': ''})
+    saved = custom_domain.domain
+    form = CustomDomainForm(request.POST if request.method == 'POST' else None, instance=custom_domain, arabic=arabic)
 
     if request.method == 'POST':
         action = request.POST.get('action')
-
+        if action == 'remove' or (action != 'verify' and form.is_valid()):
+            new = '' if action == 'remove' else form.cleaned_data['domain']
+            if new != saved:
+                CustomDomain.objects.filter(pk=custom_domain.pk).update(
+                    domain=new, is_active=False, dns_verified_at=None, updated_at=timezone.now())
+                domains.release(saved)
+            return redirect(page)   # the page itself adds the new domain and checks it
         if action == 'verify':
-            if not custom_domain.domain:
-                messages.error(request, "يرجى إدخال النطاق أولاً.")
-            else:
-                try:
-                    # Check if domain resolves to our server IP (A record)
-                    # or to skillifly.cloud (CNAME record)
-                    resolved_ip = socket.gethostbyname(custom_domain.domain)
-                    skillifly_ip = socket.gethostbyname('skillifly.cloud')
+            return redirect(page)
+        custom_domain.refresh_from_db()   # the form wrote the refused name on it
 
-                    if resolved_ip == server_ip or resolved_ip == skillifly_ip:
-                        custom_domain.is_active = True
-                        custom_domain.dns_verified_at = timezone.now()
-                        custom_domain.save()
-
-                        # Trigger SSL provisioning in production
-                        if not settings.DEBUG:
-                            import subprocess
-                            try:
-                                subprocess.Popen(
-                                    ['sudo', 'python', 'manage.py', 'provision_ssl', custom_domain.domain],
-                                    cwd=settings.BASE_DIR,
-                                    stdout=subprocess.DEVNULL,
-                                    stderr=subprocess.DEVNULL,
-                                )
-                                logger.info('SSL provisioning triggered for %s', custom_domain.domain)
-                            except Exception as e:
-                                logger.warning('Could not trigger SSL provisioning for %s: %s', custom_domain.domain, e)
-
-                        messages.success(request, f"تم التحقق من DNS بنجاح! ملفك المهني يعمل الآن على {custom_domain.domain}. يتم توفير شهادة SSL تلقائيًا.")
-                    else:
-                        messages.warning(request, f"فشل فحص DNS. النطاق {custom_domain.domain} يشير حاليًا إلى {resolved_ip}، لكن يجب أن يشير إلى {server_ip}. يرجى تحديث سجلات DNS لديك.")
-                except socket.gaierror:
-                    messages.error(request, f"تعذّر الوصول إلى {custom_domain.domain}. يرجى التحقق من إعدادات DNS والمحاولة مرة أخرى بعد بضع دقائق.")
-            return redirect('arabic_custom_domain')
-
-        form = CustomDomainForm(request.POST, instance=custom_domain)
-        if form.is_valid():
-            domain_obj = form.save()
-            # Reset verification status on domain change
-            domain_obj.is_active = False
-            domain_obj.dns_verified_at = None
-            domain_obj.save()
-            messages.success(request, "تم تحديث النطاق المخصص! يرجى اتباع إرشادات إعداد DNS ثم النقر على «تحقق من DNS الآن».")
-            return redirect('arabic_custom_domain')
-    else:
-        form = CustomDomainForm(instance=custom_domain)
-
-    form.fields['domain'].widget.attrs.update({'placeholder': 'مثال: portfolio.yourname.com', 'dir': 'ltr'})
-
-    context = {
+    return render(request, 'dashboard/custom_domain.html', {
         'form': form,
         'custom_domain': custom_domain,
-        'server_ip': server_ip,
-        'is_arabic_page': True,
-    }
-    return render(request, 'dashboard/arabic_custom_domain.html', context)
-
+        'status': domains.check(custom_domain) if saved else None,
+        'is_arabic_page': arabic,
+    })
 
 @login_required
 def customize_theme_view(request):
@@ -5449,17 +5336,17 @@ def delete_video(request, video_id):
 
 
 def video_cleanup_task(request):
-    """Daily job (Vercel Cron): delete uploads past their countdown and abandoned uploads."""
+    """Daily job (Vercel Cron): delete uploads past their countdown and abandoned uploads, check custom domains."""
     import hmac
 
-    from . import video_access
+    from . import domains, video_access
 
     expected = f'Bearer {settings.CRON_SECRET}'
     if not settings.CRON_SECRET or not hmac.compare_digest(
             request.headers.get('Authorization', '').encode(), expected.encode()):
         return HttpResponseForbidden()
     return JsonResponse({'expired': video_access.purge_expired(), 'overflow': video_access.purge_overflow(),
-                         'abandoned': video_access.purge_abandoned()})
+                         'abandoned': video_access.purge_abandoned(), 'domains': domains.refresh_all()})
 
 
 @login_required
