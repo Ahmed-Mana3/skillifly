@@ -1,10 +1,14 @@
 from datetime import timedelta
+from unittest import mock
 
 from django.test import TestCase, Client
 from django.urls import reverse
 from django.utils import timezone
 
+from analytics.views import _enrich_location
+from core.countries import country_name
 from core.models import CustomUser, Profile, AnalyticsVisit, AnalyticsEvent
+from core.testing_helpers import FakeResp
 
 
 class OwnerVisitExclusionTests(TestCase):
@@ -254,3 +258,31 @@ class DashboardMetricsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['total_views'], 1)
         self.assertTrue(response.context['is_arabic_page'])
+
+
+class VisitorCountryTests(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(username='sara', email='sara@example.com', password=None)
+
+    def test_country_comes_from_the_vercel_header(self):
+        with mock.patch('analytics.views.threading.Thread') as thread:
+            self.client.post(
+                reverse('track_analytics'), {'username': 'sara', 'session_id': 's1'}, content_type='application/json',
+                HTTP_USER_AGENT='Mozilla/5.0 Chrome/131.0', HTTP_X_FORWARDED_FOR='41.33.1.1',
+                HTTP_X_VERCEL_IP_COUNTRY='EG', HTTP_X_VERCEL_IP_CITY='Kafr%20El-Sheikh')
+        visit = AnalyticsVisit.objects.get()
+        self.assertEqual((visit.country, visit.city), ('Egypt', 'Kafr El-Sheikh'))
+        thread.assert_not_called()
+
+    def test_lookup_result_is_saved(self):
+        """ip-api answers "success"; the code used to wait for "ok" and threw every answer away."""
+        visit = AnalyticsVisit.objects.create(user=self.user, session_id='x')
+        answer = FakeResp(json_data={'status': 'success', 'country': 'Egypt', 'city': 'Cairo'})
+        with mock.patch('requests.get', return_value=answer):
+            _enrich_location(visit.pk, '41.33.1.1')
+        visit.refresh_from_db()
+        self.assertEqual((visit.country, visit.city), ('Egypt', 'Cairo'))
+
+    def test_country_names(self):
+        self.assertEqual([country_name(c) for c in ('sa', 'US', '', None, 'XX', 'ZZ')],
+                         ['Saudi Arabia', 'United States', '', '', '', 'ZZ'])

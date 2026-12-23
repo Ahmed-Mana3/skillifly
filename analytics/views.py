@@ -1,7 +1,7 @@
 import json
 import threading
 from datetime import timedelta
-from urllib.parse import urlencode, urlparse
+from urllib.parse import unquote, urlencode, urlparse
 
 from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
@@ -110,8 +110,20 @@ def _pct_change(current, previous):
     return round((current - previous) / previous * 100)
 
 
+def _header_location(request):
+    """(country, city) as told by Vercel, which knows where each request comes from. ('', '') elsewhere."""
+    from core.countries import country_name
+    country = country_name(request.META.get('HTTP_X_VERCEL_IP_COUNTRY'))
+    city = unquote(request.META.get('HTTP_X_VERCEL_IP_CITY') or '').strip()[:100]
+    return country, city if country else ''
+
+
 def _enrich_location(visit_id, ip):
-    """Resolve visitor country/city from IP without blocking the tracking request."""
+    """Resolve visitor country/city from IP without blocking the tracking request.
+
+    Only used where the host does not tell us (the VPS): on Vercel the function is frozen as soon
+    as the response is sent, so a background thread may never finish there.
+    """
     import requests
     try:
         resp = requests.get(
@@ -121,7 +133,7 @@ def _enrich_location(visit_id, ip):
         )
         if resp.status_code == 200:
             geo = resp.json()
-            if geo.get('status') == 'ok':
+            if geo.get('status') == 'success':
                 AnalyticsVisit.objects.filter(pk=visit_id).update(
                     country=geo.get('country') or 'Unknown',
                     city=geo.get('city') or 'Unknown',
@@ -173,6 +185,7 @@ def track_analytics(request):
             return response
 
         # Get or create the visit session
+        country, city = _header_location(request)
         visit, created = AnalyticsVisit.objects.get_or_create(
             session_id=session_id,
             user=user,
@@ -180,6 +193,8 @@ def track_analytics(request):
                 'ip_address': get_client_ip(request),
                 'user_agent': user_agent,
                 'referer': request.META.get('HTTP_REFERER'),
+                'country': country or 'Unknown',
+                'city': city or 'Unknown',
             }
         )
 
