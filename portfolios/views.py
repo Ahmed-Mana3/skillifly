@@ -511,6 +511,8 @@ def preview_view(request, username):
         'project_categories': project_categories,
         'project_categories_count': len(project_categories),
         'is_noindex': False,
+        # Without the query: ?from=instagram and campaign tags are the same page to a search engine
+        'main_page_url': getattr(request, 'canonical_url', request.build_absolute_uri()).split('?')[0],
         'portfolio_canonical_url': request.build_absolute_uri(f'/{clean_username}/'),
         'section_layout': section_layout,
         'theme_background': theme_background,

@@ -120,8 +120,8 @@ class OwnerVisitExclusionTests(TestCase):
         # Check Visitor Insights dashboard
         response = self.client.get(reverse('analytics'))
         self.assertEqual(response.status_code, 200)
-        # avg_duration in context should be 120s / 60 = 2.0 mins (not including owner's 600s)
-        self.assertEqual(response.context['avg_duration'], 2.0)
+        # The owner's own 600 seconds are not in it
+        self.assertEqual(response.context['typical_seconds'], 120)
 
 
 class DashboardMetricsTests(TestCase):
@@ -171,35 +171,34 @@ class DashboardMetricsTests(TestCase):
         response = self.client.get(reverse('analytics') + '?days=7')
         self.assertEqual(response.context['total_views'], 1)
         # All-time figures stay visible separately for transparency.
-        self.assertEqual(response.context['tracked_views'], 2)
         self.assertEqual(response.context['all_time_views'], 2)
 
-    def test_bounce_rate_and_click_through_rate(self):
-        bounced = self._visit('bounce_sess', duration=5)
+    def test_left_quickly_and_opened_share(self):
+        self._visit('bounce_sess', duration=5)
         engaged = self._visit('engaged_sess', duration=180)
         AnalyticsEvent.objects.create(visit=engaged, event_type='project_click')
         AnalyticsEvent.objects.create(visit=engaged, event_type='project_click')
         response = self.client.get(reverse('analytics'))
         self.assertEqual(response.context['bounce_rate'], 50)
-        self.assertEqual(response.context['total_clicks'], 2)
-        self.assertEqual(response.context['ctr'], 100.0)
+        self.assertEqual((response.context['opened'], response.context['opened_share']), (1, 50))
 
-    def test_top_projects_share_of_clicks(self):
-        engaged = self._visit('proj_sess', duration=200)
-        AnalyticsEvent.objects.create(visit=engaged, event_type='project_click')
-        AnalyticsEvent.objects.create(visit=engaged, event_type='project_click')
-        AnalyticsEvent.objects.create(visit=engaged, event_type='project_click')
-        response = self.client.get(reverse('analytics'))
-        top_projects = response.context['top_projects']
-        self.assertEqual(len(top_projects), 1)
-        self.assertEqual(top_projects[0]['clicks'], 3)
-        self.assertEqual(top_projects[0]['percentage'], 100.0)
-
+    def test_videos_count_visits_and_list_the_ones_nobody_opened(self):
+        from core.models import Project
+        film = Project.objects.create(user=self.owner, title='Film', video_type='long', url='https://youtu.be/dQw4w9WgXcQ')
+        quiet = Project.objects.create(user=self.owner, title='Quiet', video_type='reel', url='https://youtu.be/dQw4w9WgXcQ')
+        for n in range(2):
+            visit = self._visit(f'proj_{n}', duration=200)
+            AnalyticsEvent.objects.create(visit=visit, event_type='project_click', project=film)
+            AnalyticsEvent.objects.create(visit=visit, event_type='project_click', project=film)  # an old double count
+            AnalyticsEvent.objects.create(visit=visit, event_type='video_watch', project=film, metadata={'pct': 40 + n * 40})
+        context = self.client.get(reverse('analytics')).context
+        self.assertEqual([(v['title'], v['clicks'], v['watched']) for v in context['top_projects']], [('Film', 2, 60)])
+        self.assertEqual([v['id'] for v in context['unopened_projects']], [quiet.pk])
     def test_device_and_browser_detection(self):
         self._visit('mobile_sess', user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1')
         self._visit('desktop_sess', user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36')
         response = self.client.get(reverse('analytics'))
-        device_names = [d['name'] for d in response.context['devices']]
+        device_names = [d['key'] for d in response.context['devices']]
         self.assertIn('Mobile', device_names)
         self.assertIn('Desktop', device_names)
         browser_names = [b[0] for b in response.context['browsers']]
@@ -211,7 +210,7 @@ class DashboardMetricsTests(TestCase):
         self._visit('google_sess', referer='https://www.google.com/search?q=video+editor')
         self._visit('direct_sess', referer=None)
         response = self.client.get(reverse('analytics'))
-        sources = {s['name']: s['count'] for s in response.context['traffic_sources']}
+        sources = {s['key']: s['count'] for s in response.context['traffic_sources']}
         self.assertEqual(sources.get('Instagram'), 1)
         self.assertEqual(sources.get('Google'), 1)
         self.assertEqual(sources.get('Direct'), 1)
@@ -229,19 +228,19 @@ class DashboardMetricsTests(TestCase):
         response = self.client.get(reverse('analytics'))
         self.assertEqual(response.context['total_views'], 1)
 
-    def test_trend_delta_vs_previous_period(self):
-        # One view now and one exactly 8 days ago: 7-day window sees growth of +100%? No:
-        # previous window (days 8-14 before today) contains the day-8 visit -> prev=1, current=1 -> 0% change.
-        self._visit('today_sess', minutes_ago=10)
+    def test_change_against_the_period_before(self):
+        self._visit('first_sess', minutes_ago=60 * 24 * 30)
         self._visit('prev_week_sess', minutes_ago=60 * 24 * 8)
-        response = self.client.get(reverse('analytics') + '?days=7')
-        self.assertEqual(response.context['views_change'], 0)
+        self._visit('today_sess', minutes_ago=0)
+        change = self.client.get(reverse('analytics') + '?days=7').context['views_change']
+        self.assertEqual(change, {'text': 'No change', 'tone': ''})
+        self._visit('today_sess_2', minutes_ago=0)
+        change = self.client.get(reverse('analytics') + '?days=7').context['views_change']
+        self.assertEqual(change, {'text': '+1', 'tone': 'up'})   # small numbers are not shown as "+100%"
 
-        # Add another visit today -> +100%
-        self._visit('today_sess_2', minutes_ago=20)
-        response = self.client.get(reverse('analytics') + '?days=7')
-        self.assertEqual(response.context['views_change'], 100)
-
+    def test_no_comparison_when_tracking_is_younger_than_the_period_before(self):
+        self._visit('today_sess')
+        self.assertIsNone(self.client.get(reverse('analytics')).context['views_change'])
     def test_chart_series_includes_zero_days_and_both_metrics(self):
         self._visit('chart_sess', minutes_ago=30)
         response = self.client.get(reverse('analytics'))
@@ -286,3 +285,172 @@ class VisitorCountryTests(TestCase):
     def test_country_names(self):
         self.assertEqual([country_name(c) for c in ('sa', 'US', '', None, 'XX', 'ZZ')],
                          ['Saudi Arabia', 'United States', '', '', '', 'ZZ'])
+
+
+class InsightsPageTests(TestCase):
+    CHROME = 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0'
+
+    def setUp(self):
+        from core.models import Link, PersonalInfo, Project
+        from core.testing_helpers import give_payment, make_editor
+        self.owner = make_editor('nour')
+        give_payment(self.owner, plan_days=365)
+        Profile.objects.update_or_create(user=self.owner, defaults={'is_public': True})
+        PersonalInfo.objects.update_or_create(user=self.owner, defaults={
+            'full_name': 'Nour', 'title': 'Editor', 'email': 'n@example.com', 'phone': '010', 'bio': 'x',
+            'booking_url': 'https://calendly.com/nour/'})
+        Link.objects.create(user=self.owner, platform='Instagram', url='https://www.instagram.com/nour')
+        self.film = Project.objects.create(user=self.owner, title='Film', video_type='long', url='https://youtu.be/dQw4w9WgXcQ')
+        self.reel = Project.objects.create(user=self.owner, title='Reel', video_type='reel', url='https://youtu.be/dQw4w9WgXcQ')
+
+    def track(self, event_type='view', session='s1', **data):
+        data = {'username': 'nour', 'session_id': session, 'visitor_id': 'v1', 'event_type': event_type, 'page': '/nour/', **data}
+        return Client().post(reverse('track_analytics'), data, content_type='application/json', HTTP_USER_AGENT=self.CHROME)
+
+    def events(self, kind):
+        return list(AnalyticsEvent.objects.filter(event_type=kind).values_list('project_id', 'metadata'))
+
+    def page(self, query='', arabic=False, **cookies):
+        client = Client()
+        client.force_login(self.owner)
+        for name, value in cookies.items():
+            client.cookies[name] = value
+        return client.get(reverse('arabic_analytics' if arabic else 'analytics') + query)
+
+    # ── recording ──
+
+    def test_source_and_page_are_stored(self):
+        self.track(referrer='https://l.instagram.com/', page='/nour/?from=cv')
+        self.track(session='s2', referrer='http://testserver/nour/')   # from the portfolio itself
+        first, second = AnalyticsVisit.objects.order_by('id')
+        self.assertEqual((first.referer, first.landing_page, first.visitor_id), ('https://l.instagram.com/', '/nour/?from=cv', 'v1'))
+        self.assertEqual(second.referer, '')
+
+    def test_small_previews_are_not_visits(self):
+        self.assertEqual(self.track(page='/nour/?embed=1').json()['status'], 'ignored')
+        self.assertFalse(AnalyticsVisit.objects.exists())
+
+    def test_a_videos_own_page_counts_as_opening_it_once(self):
+        self.track(project_id=str(self.film.pk))
+        self.track('project_click', project_id=str(self.film.pk))
+        self.track()
+        self.assertEqual(self.events('project_click'), [(self.film.pk, {})])
+        self.assertEqual(AnalyticsVisit.objects.get().page_views, 2)
+
+    def test_someone_elses_video_is_not_recorded(self):
+        from core.models import Project
+        from core.testing_helpers import make_editor
+        other = Project.objects.create(user=make_editor('other'), title='X', video_type='long', url='https://youtu.be/dQw4w9WgXcQ')
+        for bad in (other.pk, 'abc', None, [1]):
+            self.assertEqual(self.track('project_click', project_id=bad).status_code, 200)
+        self.assertFalse(AnalyticsEvent.objects.exists())
+
+    def test_watched_share_keeps_the_highest(self):
+        for pct in (25, 75, 50, 'x'):
+            self.track('video_watch', project_id=self.reel.pk, pct=pct)
+        self.assertEqual(self.events('video_watch'), [(self.reel.pk, {'pct': 75})])
+
+    def test_contact_clicks(self):
+        for url in ('mailto:n@example.com', 'mailto:n@example.com', 'https://wa.me/2010', 'tel:010', 'http://calendly.com/nour',
+                    'https://instagram.com/nour/', 'https://a-client.com/', 'http://[bad', ''):
+            self.assertEqual(self.track('contact_click', url=url).status_code, 200)
+        self.assertEqual([m['kind'] for _, m in self.events('contact_click')], ['email', 'whatsapp', 'phone', 'booking', 'Instagram'])
+
+    def test_broken_posts_are_refused_quietly(self):
+        for body in ('', '[]', '"x"', '{"username": "nour"}', '\xff'):
+            response = Client().post(reverse('track_analytics'), body, content_type='text/plain', HTTP_USER_AGENT=self.CHROME)
+            self.assertEqual(response.status_code, 400)
+
+    def test_every_portfolio_page_loads_with_one_tracker(self):
+        """All themes: the tracker must be there once, and must not break the page."""
+        import re
+        from core.models import ProjectCategory, Theme
+        group = ProjectCategory.objects.create(user=self.owner, name='Ads')
+        self.film.category = group
+        self.film.save()
+        paths = ('/nour/', '/nour/reels/', '/nour/long-videos/', f'/nour/long-videos/{self.film.slug}/', f'/nour/category/{group.pk}/')
+        from pathlib import Path
+        from django.conf import settings
+        from core.models import Category
+        folder = Path(settings.BASE_DIR) / 'templates/portfolios/video_editor'
+        stems = {f.stem.removeprefix('video_editor_') for f in folder.glob('video_editor_*.html')}
+        names = sorted(s for s in stems if any(f'{s}_{page}' in stems for page in ('reels', 'long', 'detail', 'category')))
+        self.assertGreaterEqual(len(names), 14)
+        category, _ = Category.objects.get_or_create(name='Video Editor')
+        for name in names:
+            theme, _ = Theme.objects.get_or_create(name=name, category=category)
+            Profile.objects.filter(user=self.owner).update(theme=theme)
+            for path in paths:
+                with self.subTest(theme=name, path=path):
+                    response = Client().get(path)
+                    self.assertEqual(response.status_code, 200)
+                    html = response.content.decode()
+                    self.assertEqual(len(re.findall(r'<script[^>]+sf_analytics\.js', html)), 1)
+                    self.assertIn('username: "nour"', html)
+
+    # ── the page ──
+
+    def test_old_visits_get_their_real_source_back(self):
+        from analytics.sources import visit_source
+        own = 'https://skillifly.cloud/nour/'
+        cases = [
+            (own + '?utm_source=ig&utm_medium=social', '', '', 'Instagram'), (own + '?fbclid=1', '', '', 'Facebook'),
+            (own + '?fbclid=1', '', 'Mozilla Instagram 300', 'Facebook'), (own, '', 'Mozilla Instagram 300', 'Instagram'), (own, '', '', 'Direct'),
+            ('https://my-domain.com/', '', '', 'Direct'), (None, '', '', 'Direct'),
+            ('https://www.google.com.eg/', '/nour/', '', 'Google'), ('android-app://com.whatsapp/', '/nour/', '', 'WhatsApp'),
+            ('https://some-blog.com/x', '/nour/', '', 'some-blog.com'), ('https://skillifly.cloud/examples/', '/nour/', '', 'Skillifly'),
+            ('http://[bad', '/nour/', '', 'Direct'),
+        ]
+        for referer, landing, ua, source in cases:
+            with self.subTest(referer=referer, ua=ua):
+                self.assertEqual(visit_source(referer, landing, ua), source)
+
+    def test_returning_visitors_contacts_and_feed(self):
+        self.track(referrer='https://l.instagram.com/')
+        self.track('project_click', project_id=self.film.pk)
+        self.track('contact_click', url='https://wa.me/2010')
+        self.track(session='s2')
+        self.track(session='s3', visitor_id='v2')
+        context = self.page().context
+        self.assertEqual([context[k] for k in ('total_views', 'unique_visitors', 'returning', 'opened', 'contacted', 'live_now')], [3, 2, 1, 1, 1, 3])
+        first = context['feed'][-1]
+        self.assertEqual((first['source'], first['contacts'], first['nth'], first['interested']), ('Instagram', ['WhatsApp'], 1, True))
+        self.assertEqual(sorted(v['nth'] for v in context['feed']), [1, 1, 2])
+
+    def test_previews_in_old_rows_are_left_out(self):
+        AnalyticsVisit.objects.create(user=self.owner, session_id='old', user_agent=self.CHROME, referer='https://skillifly.cloud/nour/?embed=1')
+        self.assertFalse(self.page().context['has_data'])
+
+    def test_both_languages_every_period_with_and_without_visits(self):
+        for filled in (False, True):
+            if filled:
+                for n in range(25):
+                    self.track(session=f's{n}', visitor_id=f'v{n}')
+                AnalyticsVisit.objects.filter(session_id='s0').update(created_at=timezone.now() - timedelta(days=500))
+            for arabic in (False, True):
+                for period in ('7', '30', '90', 'all', 'junk'):
+                    response = self.page(f'?days={period}', arabic)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertContains(response, 'زوار معرضك' if arabic else 'Visitor Insights')
+        self.assertIsNotNone(response.context['times'])
+
+    def test_days_follow_the_readers_clock(self):
+        self.track()
+        AnalyticsVisit.objects.update(created_at=timezone.now().replace(hour=23, minute=30) - timedelta(days=3))
+        utc_day = (timezone.now() - timedelta(days=3)).date()
+        for zone, day in (('UTC', utc_day), ('Asia%2FRiyadh', utc_day + timedelta(days=1)), ('Not%2FReal', utc_day + timedelta(days=1))):
+            points = [p for p in self.page('?days=30', sf_tz=zone).context['points'] if p['views']]
+            self.assertEqual([p['label'] for p in points], [f'{day:%b} {day.day}'])
+
+    def test_excel_file(self):
+        self.track(page='/nour/?from=%3DHYPERLINK(1)')
+        response = self.page('?export=csv', arabic=True)
+        text = response.content.decode('utf-8')
+        self.assertTrue(text.startswith('\ufeffالتاريخ'))
+        self.assertIn("'=hyperlink(1)", text)   # never a formula
+
+    def test_page_needs_a_paid_plan(self):
+        from core.models import UserPayment
+        UserPayment.objects.filter(user=self.owner).delete()
+        for query in ('', '?export=csv'):
+            self.assertRedirects(self.page(query), reverse('payment'), fetch_redirect_response=False)

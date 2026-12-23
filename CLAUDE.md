@@ -71,6 +71,13 @@ still exist. Extra videos are a `StoragePack`, never a `UserPayment`, because th
 paid and still within the plan's day window. `preview_view` automatically flips a profile to private when
 the latest payment has lapsed (the mock user is exempt). `SKILLIFLY_COUPON_CODE` bypasses payment.
 
+**Visitor Insights** (`/dashboard/analytics/`, paid plans, one bilingual template): `static/js/sf_analytics.js` posts to `/api/track/`
+and is loaded only through `templates/seo/tracker.html` (already inside `seo/portfolio_seo.html`; never add it to a theme again, a test
+checks every theme has it once). One visit = one tab; `visitor_id` recognises a returning browser. Not counted: bots, `?embed=1` previews,
+the owner (signed in, or any browser that opened Insights). `analytics/insights.py` computes the page, `analytics/sources.py` names the
+source: rows with an empty `landing_page` are older and hold the portfolio's own URL in `referer`. Event types: `project_click`,
+`video_watch`, `contact_click`. Bump `?v=` in `tracker.html` when the script changes.
+
 **Uploaded videos (R2, annual plan only):** `core/r2_video.py` (signed links, multipart upload, delete) and
 `core/video_access.py` (who may play, 60-day countdown after the annual plan ends, cleanup). The bucket
 (`R2_VIDEO_BUCKET`, empty = uploads off) is private: the browser PUTs parts with signed links and visitors stream with

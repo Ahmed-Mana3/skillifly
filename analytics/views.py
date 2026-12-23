@@ -4,16 +4,15 @@ from datetime import timedelta
 from urllib.parse import unquote, urlencode, urlparse
 
 from django.conf import settings
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import render, redirect
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.utils import timezone
-from django.db.models import Count, Avg
-from django.db.models.functions import TruncDate
+from django.urls import reverse
 
-from core.models import CustomUser, AnalyticsVisit, AnalyticsEvent, UserPayment
+from core.models import CustomUser, AnalyticsVisit, AnalyticsEvent, Project, UserPayment
 
 BOT_UA_FRAGMENTS = (
     'bot', 'crawl', 'spider', 'slurp', 'curl', 'wget', 'python-requests',
@@ -70,46 +69,6 @@ def _parse_browser(user_agent):
     return 'Other'
 
 
-SOURCE_MAP = {
-    'google': 'Google', 'bing': 'Bing', 'duckduckgo': 'DuckDuckGo', 'yahoo': 'Yahoo',
-    'instagram': 'Instagram', 'facebook': 'Facebook', 'fb.watch': 'Facebook',
-    'tiktok': 'TikTok', 'twitter': 'X (Twitter)', 'x.com': 'X (Twitter)',
-    't.co': 'X (Twitter)', 'linkedin': 'LinkedIn', 'lnkd.in': 'LinkedIn',
-    'youtube': 'YouTube', 'youtu.be': 'YouTube', 'pinterest': 'Pinterest',
-    'reddit': 'Reddit', 'whatsapp': 'WhatsApp', 'wa.me': 'WhatsApp',
-    'behance': 'Behance', 'dribbble': 'Dribbble', 'vimeo': 'Vimeo',
-    'artstation': 'ArtStation', 'mail.google': 'Email', 'outlook': 'Email',
-}
-OWN_HOSTS = ('skillifly.cloud', 'lvh.me', 'skillifly.com')
-
-
-def _parse_traffic_source(referer):
-    """Group a referer URL into a friendly source name."""
-    if not referer:
-        return None  # direct visit
-    try:
-        host = urlparse(referer).netloc.lower()
-    except Exception:
-        return 'Other'
-    host = host[4:] if host.startswith('www.') else host
-    if not host:
-        return None
-    for fragment, name in SOURCE_MAP.items():
-        if fragment in host:
-            return name
-    if any(host == own or host.endswith('.' + own) for own in OWN_HOSTS):
-        return 'Internal'
-    # Unknown referrers: show the domain itself (trimmed)
-    return host[:28]
-
-
-def _pct_change(current, previous):
-    """Return percentage change between two periods, or None when undefined."""
-    if previous <= 0:
-        return None
-    return round((current - previous) / previous * 100)
-
-
 def _header_location(request):
     """(country, city) as told by Vercel, which knows where each request comes from. ('', '') elsewhere."""
     from core.countries import country_name
@@ -142,282 +101,194 @@ def _enrich_location(visit_id, ip):
         pass
 
 
+def _track_response(payload, status=200):
+    response = JsonResponse(payload, status=status)
+    response["Access-Control-Allow-Origin"] = "*"
+    response["Access-Control-Allow-Methods"] = "POST, OPTIONS"
+    response["Access-Control-Allow-Headers"] = "Content-Type"
+    return response
+
+
+def _outside_referrer(request, referrer, username):
+    """The page the visitor came from, or '' when it is the portfolio itself."""
+    try:
+        parts = urlparse(referrer)
+    except ValueError:
+        return ''
+    if parts.netloc and parts.netloc.lower() == request.get_host().lower():
+        first = parts.path.strip('/').split('/')[0].lower()
+        if first == username.lower() or _is_custom_host(request):
+            return ''
+    return referrer[:500]
+
+
+def _is_custom_host(request):
+    from core.models import CustomDomain
+    host = request.get_host().split(':')[0].lower()
+    return CustomDomain.objects.filter(domain__in=(host, host.removeprefix('www.'))).exists()
+
+
+def _record_event(visit, event_type, data):
+    """Add what the visitor did, once per visit and video (or visit and contact)."""
+    from analytics.sources import contact_kind
+    if event_type == 'contact_click':
+        kind = contact_kind(str(data.get('url') or '')[:500], visit.user)
+        if kind and not visit.events.filter(event_type='contact_click', metadata__kind=kind).exists():
+            AnalyticsEvent.objects.create(visit=visit, event_type='contact_click', metadata={'kind': kind})
+        return
+    try:
+        project_id = int(data.get('project_id') or 0)
+        pct = max(0, min(100, int(data.get('pct') or 0)))
+    except (TypeError, ValueError):
+        return
+    if not project_id or not Project.objects.filter(pk=project_id, user_id=visit.user_id).exists():
+        return
+    event = visit.events.filter(event_type=event_type, project_id=project_id).first()
+    if event is None:
+        AnalyticsEvent.objects.create(visit=visit, event_type=event_type, project_id=project_id,
+                                      metadata={'pct': pct} if event_type == 'video_watch' else {})
+    elif event_type == 'video_watch' and pct > (event.metadata or {}).get('pct', 0):
+        event.metadata = {'pct': pct}
+        event.save(update_fields=['metadata'])
+
+
 @csrf_exempt
 def track_analytics(request):
-    """Endpoint to track portfolio views and events"""
+    """Records portfolio visits and what visitors do (static/js/sf_analytics.js)."""
     if request.method == 'OPTIONS':
-        response = HttpResponse()
-        response["Access-Control-Allow-Origin"] = "*"
-        response["Access-Control-Allow-Methods"] = "POST, OPTIONS"
-        response["Access-Control-Allow-Headers"] = "Content-Type"
-        return response
-
+        return _track_response({})
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'message': 'Only POST allowed'}, status=405)
 
     try:
-        if request.content_type == 'application/json' or not request.content_type:
-            data = json.loads(request.body)
-        else:
-            # Handle text/plain from sendBeacon
-            data = json.loads(request.body.decode('utf-8'))
+        data = json.loads(request.body.decode('utf-8'))   # sendBeacon posts it as text/plain
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or not data.get('username') or not data.get('session_id'):
+        return _track_response({'status': 'error', 'message': 'Missing data'}, status=400)
 
-        username = data.get('username')
-        event_type = data.get('event_type', 'view')
-        session_id = data.get('session_id')
+    # Ignore bots / link-preview crawlers so human stats stay accurate
+    user_agent = request.META.get('HTTP_USER_AGENT') or ''
+    if _is_bot_ua(user_agent):
+        return _track_response({'status': 'ignored', 'message': 'Bot traffic ignored'})
 
-        if not username or not session_id:
-            return JsonResponse({'status': 'error', 'message': 'Missing data'}, status=400)
+    user = CustomUser.objects.filter(username=str(data['username'])[:150]).first()
+    if user is None:
+        return _track_response({'status': 'error', 'message': 'Unknown portfolio'}, status=404)
 
-        # Ignore bots / link-preview crawlers so human stats stay accurate
-        user_agent = request.META.get('HTTP_USER_AGENT') or ''
-        if _is_bot_ua(user_agent):
-            response = JsonResponse({'status': 'ignored', 'message': 'Bot traffic ignored'})
-            response["Access-Control-Allow-Origin"] = "*"
-            return response
+    # The owner looking at their own portfolio, or our team checking it, is not a visit
+    if request.user.is_authenticated and (request.user == user or request.user.is_staff or request.user.is_superuser):
+        return _track_response({'status': 'ignored', 'message': 'Owner visit ignored'})
 
-        user = get_object_or_404(CustomUser, username=username)
-
-        # Ignore analytics tracking if the logged-in user is visiting their own portfolio
-        if request.user.is_authenticated and request.user == user:
-            response = JsonResponse({'status': 'ignored', 'message': 'Owner visit ignored'})
-            response["Access-Control-Allow-Origin"] = "*"
-            return response
-
-        # Get or create the visit session
-        country, city = _header_location(request)
-        visit, created = AnalyticsVisit.objects.get_or_create(
-            session_id=session_id,
-            user=user,
-            defaults={
-                'ip_address': get_client_ip(request),
-                'user_agent': user_agent,
-                'referer': request.META.get('HTTP_REFERER'),
-                'country': country or 'Unknown',
-                'city': city or 'Unknown',
-            }
-        )
-
-        # Geolocate new visits in the background so tracking stays fast
-        if created and visit.ip_address:
-            import ipaddress as _ipaddress
-            try:
-                is_public_ip = not _ipaddress.ip_address(visit.ip_address).is_private
-            except ValueError:
-                is_public_ip = False
-            if is_public_ip and visit.country == 'Unknown':
-                threading.Thread(
-                    target=_enrich_location,
-                    args=(visit.id, visit.ip_address),
-                    daemon=True,
-                ).start()
-
-        if not created:
-            # Update duration if it's a heartbeat or ping
-            try:
-                duration = int(data.get('duration', 0))
-            except (TypeError, ValueError):
-                duration = 0
-            duration = max(0, min(duration, MAX_DURATION_SECONDS))
-            if duration > visit.duration_seconds:
-                visit.duration_seconds = duration
-                visit.save(update_fields=['duration_seconds'])
-
-        if event_type == 'project_click':
-            project_id = data.get('project_id')
-            if project_id:
-                AnalyticsEvent.objects.create(
-                    visit=visit,
-                    event_type='project_click',
-                    project_id=project_id
-                )
-
-        response = JsonResponse({'status': 'success'})
-        response["Access-Control-Allow-Origin"] = "*"
-        response["Access-Control-Allow-Methods"] = "POST, OPTIONS"
-        response["Access-Control-Allow-Headers"] = "Content-Type"
-        return response
-    except Exception as e:
-        response = JsonResponse({'status': 'error', 'message': str(e)}, status=400)
-        response["Access-Control-Allow-Origin"] = "*"
-        return response
-
-
-def _build_analytics_context(user, days_param='7'):
-    """Build accurate, period-scoped visitor insights shared by EN/AR dashboards."""
-    try:
-        active_days = int(days_param)
-        if active_days not in [7, 30]:
-            active_days = 7
-    except (TypeError, ValueError):
-        active_days = 7
+    referer = request.META.get('HTTP_REFERER') or ''
+    page = str(data.get('page') or '')[:500]
+    if 'embed=1' in page or 'embed=1' in referer:
+        return _track_response({'status': 'ignored', 'message': 'Preview ignored'})
 
     now = timezone.now()
-    start = now - timedelta(days=active_days)
-    prev_start = start - timedelta(days=active_days)
+    event_type = data.get('event_type', 'view')
+    session_id = str(data['session_id'])[:255]
+    try:
+        duration = max(0, min(int(data.get('duration', 0)), MAX_DURATION_SECONDS))
+    except (TypeError, ValueError):
+        duration = 0
 
-    profile = getattr(user, 'profile', None)
-    legacy_views = getattr(profile, 'visits', 0) or 0
+    visit = AnalyticsVisit.objects.filter(user=user, session_id=session_id).order_by('id').first()
+    if visit is None:
+        country, city = _header_location(request)
+        visit = AnalyticsVisit.objects.create(
+            user=user, session_id=session_id, visitor_id=str(data.get('visitor_id') or '')[:64],
+            ip_address=get_client_ip(request), user_agent=user_agent,
+            # Browsers still holding the older script send no page: its address is then in the header
+            referer=_outside_referrer(request, str(data.get('referrer') or ''), user.username) if page else referer,
+            landing_page=page, country=country or 'Unknown', city=city or 'Unknown',
+            duration_seconds=duration, last_seen_at=now,
+        )
+        _locate_later(visit)
+    else:
+        visit.last_seen_at = now
+        fields = ['last_seen_at']
+        if duration > visit.duration_seconds:
+            visit.duration_seconds = duration
+            fields.append('duration_seconds')
+        if event_type == 'view':
+            visit.page_views += 1
+            fields.append('page_views')
+        visit.save(update_fields=fields)
 
-    # Human visits only, scoped to the selected period
-    visits = AnalyticsVisit.objects.filter(user=user).exclude(user_agent__icontains='bot')
+    if event_type in ('project_click', 'video_watch', 'contact_click'):
+        _record_event(visit, event_type, data)
+    elif event_type == 'view' and data.get('project_id'):   # a video's own page
+        _record_event(visit, 'project_click', data)
+    return _track_response({'status': 'success'})
 
-    current_qs = visits.filter(created_at__gte=start)
-    previous_qs = visits.filter(created_at__gte=prev_start, created_at__lt=start)
 
-    total_views = current_qs.count()
-    unique_visitors = current_qs.values('session_id').distinct().count()
-    views_per_visitor = round(total_views / unique_visitors, 1) if unique_visitors > 0 else None
-
-    avg_seconds = current_qs.aggregate(a=Avg('duration_seconds'))['a'] or 0
-    avg_duration = round(avg_seconds / 60, 1)
-
-    bounced = current_qs.filter(duration_seconds__lt=10).count()
-    bounce_rate = round(bounced / total_views * 100) if total_views > 0 else 0
-
-    click_events = AnalyticsEvent.objects.filter(
-        visit__user=user,
-        event_type='project_click',
-        created_at__gte=start,
-    ).exclude(visit__user_agent__icontains='bot')
-    total_clicks = click_events.count()
-    ctr = round(total_clicks / total_views * 100, 1) if total_views > 0 else 0
-
-    # Trend vs the equivalent preceding window
-    prev_views = previous_qs.count()
-    prev_visitors = previous_qs.values('session_id').distinct().count()
-    prev_avg_seconds = previous_qs.aggregate(a=Avg('duration_seconds'))['a'] or 0
-    prev_bounced = previous_qs.filter(duration_seconds__lt=10).count()
-    prev_bounce_rate = round(prev_bounced / prev_views * 100) if prev_views > 0 else 0
-
-    # Daily series (fills zero-visit days) — views + unique visitors
-    daily_raw = (
-        current_qs.annotate(day=TruncDate('created_at'))
-        .values('day')
-        .annotate(v=Count('id'), u=Count('session_id', distinct=True))
-    )
-    daily_map = {row['day']: row for row in daily_raw}
-
-    chart_data = []
-    best_day = None
-    for i in range(active_days - 1, -1, -1):
-        day = now.date() - timedelta(days=i)
-        row = daily_map.get(day, {'v': 0, 'u': 0})
-        chart_data.append({
-            'label': day.strftime('%b %d'),
-            'views': row['v'],
-            'visitors': row['u'],
-        })
-        if best_day is None or row['v'] > best_day['value']:
-            best_day = {'label': day.strftime('%b %d'), 'value': row['v']}
-
-    # Top projects by clicks within the period, % = share of all clicks
-    top_projects = []
-    if total_clicks > 0:
-        projects_raw = click_events.values('project__id', 'project__title').annotate(
-            clicks=Count('id')
-        ).order_by('-clicks')[:5]
-        for p in projects_raw:
-            top_projects.append({
-                'id': p['project__id'],
-                'title': p['project__title'] or 'Untitled project',
-                'clicks': p['clicks'],
-                'percentage': round(p['clicks'] / total_clicks * 100, 1),
-            })
-
-    # Locations with share of visits
-    top_locations = []
-    loc_raw = (
-        current_qs.values('country').annotate(count=Count('session_id', distinct=True))
-        .order_by('-count')[:5]
-    )
-    for loc in loc_raw:
-        top_locations.append({
-            'country': loc['country'] or 'Unknown',
-            'count': loc['count'],
-            'percentage': round(loc['count'] / unique_visitors * 100, 1) if unique_visitors else 0,
-        })
-
-    # Devices & browsers (per visit)
-    devices = {}
-    browsers = {}
-    for ua in current_qs.exclude(user_agent__isnull=True).values_list('user_agent', flat=True):
-        device = _parse_device(ua)
-        browser = _parse_browser(ua)
-        devices[device] = devices.get(device, 0) + 1
-        browsers[browser] = browsers.get(browser, 0) + 1
-    device_rows = [
-        {'name': k, 'count': v, 'percentage': round(v / total_views * 100, 1)}
-        for k, v in sorted(devices.items(), key=lambda kv: -kv[1])
-    ]
-    browser_rows = sorted(browsers.items(), key=lambda kv: -kv[1])[:4]
-
-    # Traffic sources (per session)
-    sources = {}
-    for referer in current_qs.values_list('referer', flat=True):
-        name = _parse_traffic_source(referer) or 'Direct'
-        sources[name] = sources.get(name, 0) + 1
-    source_rows = [
-        {'name': k, 'count': v, 'percentage': round(v / total_views * 100, 1)}
-        for k, v in sorted(sources.items(), key=lambda kv: -kv[1])[:6]
-    ]
-
-    tracked_all = visits.count()
-    has_data = tracked_all > 0 or legacy_views > 0
-
-    return {
-        'total_views': total_views,
-        'tracked_views': tracked_all,
-        'legacy_views': legacy_views,
-        'all_time_views': tracked_all + legacy_views,
-        'unique_visitors': unique_visitors,
-        'views_per_visitor': views_per_visitor,
-        'avg_duration': avg_duration,
-        'bounce_rate': bounce_rate,
-        'ctr': ctr,
-        'total_clicks': total_clicks,
-        'views_change': _pct_change(total_views, prev_views),
-        'visitors_change': _pct_change(unique_visitors, prev_visitors),
-        'duration_change': _pct_change(avg_duration, round(prev_avg_seconds / 60, 1)),
-        'bounce_change': _pct_change(bounce_rate, prev_bounce_rate),
-        'top_projects': top_projects,
-        'top_locations': top_locations,
-        'devices': device_rows,
-        'browsers': browser_rows,
-        'traffic_sources': source_rows,
-        'chart_data': json.dumps(chart_data),
-        'best_day': best_day,
-        'active_days': active_days,
-        'has_data': has_data,
-    }
-
+def _locate_later(visit):
+    """Look the country up in the background when the host did not tell it, so tracking stays fast."""
+    import ipaddress
+    try:
+        known = visit.country != 'Unknown' or ipaddress.ip_address(visit.ip_address or '').is_private
+    except ValueError:
+        return
+    if not known:
+        threading.Thread(target=_enrich_location, args=(visit.id, visit.ip_address), daemon=True).start()
 
 @login_required
 def analytics_dashboard(request):
-    """View for the advanced analytics dashboard"""
-    # Pro Check
-    payment = UserPayment.objects.filter(user=request.user, status='paid').last()
-    if not (payment and payment.is_active):
-        messages.warning(request, "Analytics Dashboard is a Pro feature. Upgrade to view your visitor insights.")
-        return redirect('payment')
-
-    context = _build_analytics_context(request.user, request.GET.get('days', '7'))
-    return render(request, 'dashboard/analytics.html', context)
+    """Visitor Insights: who visits the portfolio, from where, and what they do there."""
+    return _insights_page(request, arabic=False)
 
 
 @login_required(login_url='arabic_signin')
 def arabic_analytics_dashboard(request):
-    """Arabic RTL version of the advanced analytics dashboard"""
-    # Pro Check
-    payment = UserPayment.objects.filter(user=request.user, status='paid').last()
+    return _insights_page(request, arabic=True)
+
+
+def _insights_page(request, arabic):
+    from analytics import insights
+    from core.models import CustomDomain
+    user = request.user
+    payment = UserPayment.objects.filter(user=user, status='paid').last()
     if not (payment and payment.is_active):
-        messages.warning(request, "لوحة التحليلات من مزايا خطة Pro. قم بترقية خطتك لعرض إحصائيات زوارك.")
-        return redirect('arabic_payment')
+        messages.warning(request, "لوحة التحليلات من مزايا خطة Pro. قم بترقية خطتك لعرض إحصائيات زوارك." if arabic else
+                         "Analytics Dashboard is a Pro feature. Upgrade to view your visitor insights.")
+        return redirect('arabic_payment' if arabic else 'payment')
 
-    context = _build_analytics_context(request.user, request.GET.get('days', '7'))
-    context['is_arabic_page'] = True
-    return render(request, 'dashboard/arabic_analytics.html', context)
+    period = insights.clean_period(request.GET.get('days', '7'))
+    zone = insights.clean_zone(unquote(request.COOKIES.get('sf_tz', '')))
+    if request.GET.get('export') == 'csv':
+        return _insights_csv(user, period, zone, arabic)
 
+    domain = CustomDomain.objects.filter(user=user, is_active=True).exclude(domain='').values_list('domain', flat=True).first()
+    base = {
+        'builder_url': reverse('arabic_builder' if arabic else 'builder'),
+        'portfolio_url': f'https://{domain}/' if domain else request.build_absolute_uri(f'/{user.username}/'),
+    }
+    context = insights.build_insights(user, period, zone, arabic, base)
+    words = {'7': ('7 days', '7 أيام'), '30': ('30 days', '30 يومًا'), '90': ('90 days', '90 يومًا'), 'all': ('All time', 'كل الوقت')}
+    profile = getattr(user, 'profile', None)
+    context.update({
+        'is_arabic_page': arabic,
+        'periods': [(key, words[key][arabic], key == period) for key in insights.PERIODS],
+        'period_words': words[period][arabic],
+        'custom_domain': domain,
+        'portfolio_url': base['portfolio_url'],
+        'is_live': bool(profile and profile.is_public),
+    })
+    return render(request, 'dashboard/analytics.html', context)
+
+
+def _insights_csv(user, period, zone, arabic):
+    import csv
+    from analytics.insights import export_rows
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="skillifly-visits-{period}-{timezone.now():%Y%m%d}.csv"'
+    response.write('\ufeff')  # Excel needs the BOM to read UTF-8 (Arabic names)
+    writer = csv.writer(response)
+    for row in export_rows(user, period, zone, arabic):
+        # Sources come from the visitor's link: never let a spreadsheet run one as a formula
+        writer.writerow([f"'{x}" if isinstance(x, str) and x[:1] in '=+-@\t\r' and x else x for x in row])
+    return response
 
 @user_passes_test(lambda u: u.is_superuser)
 def user_activity_report(request):

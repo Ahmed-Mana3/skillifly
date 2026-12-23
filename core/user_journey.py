@@ -440,13 +440,17 @@ def _traction_rows(user):
     by_day = defaultdict(list)
     for v in _human_visits(user).only('created_at', 'country'):
         by_day[_day(v.created_at)].append(v)
-    clicks = Counter(_day(at) for at in AnalyticsEvent.objects.filter(visit__user=user)
-                     .exclude(visit__user_agent__icontains='bot').values_list('created_at', flat=True))
+    clicks, contacts = Counter(), Counter()
+    for kind, at in (AnalyticsEvent.objects.filter(visit__user=user, event_type__in=('project_click', 'contact_click'))
+                     .exclude(visit__user_agent__icontains='bot').values_list('event_type', 'created_at')):
+        (clicks if kind == 'project_click' else contacts)[_day(at)] += 1
     for day, visits in by_day.items():
         countries = Counter(v.country for v in visits if v.country and v.country != 'Unknown')
         bits = [', '.join(f'{c} {n}' for c, n in countries.most_common(3))]
         if clicks.get(day):
             bits.append(_plural(clicks[day], 'video click'))
+        if contacts.get(day):
+            bits.append(_plural(contacts[day], 'contact click'))
         rows.append(_ev(max(v.created_at for v in visits), 'traction',
                         f'Portfolio got {_plural(len(visits), "visit")}', ' · '.join(filter(None, bits))))
     for r in ClientReview.objects.filter(user=user):

@@ -1,0 +1,10 @@
+{# A marked link for each place the portfolio is shared (?from=...), so its visits show under that name. #}
+<div class="vi-share" id="share">
+  <h3>{% if is_arabic_page %}رابط لكل مكان تنشر فيه{% else %}A link for each place you share{% endif %}</h3>
+  <p class="vi-sub">{% if is_arabic_page %}اختر المكان وانسخ رابطه، وستظهر الزيارات القادمة منه باسمه هنا.{% else %}Choose the place and copy its link. Visits from it will show here under its name.{% endif %}</p>
+  <div class="vi-pick">
+    <select id="vi-place" aria-label="{% if is_arabic_page %}المكان{% else %}Place{% endif %}">{% for link in share_links %}<option value="{{ link.url }}">{{ link.name }}</option>{% endfor %}</select>
+    <input id="vi-url" type="text" readonly value="{{ share_links.0.url }}" aria-label="{% if is_arabic_page %}الرابط{% else %}Link{% endif %}">
+    <button type="button" class="vi-btn is-main" id="vi-copy"><i data-lucide="copy"></i><span aria-live="polite">{% if is_arabic_page %}انسخ{% else %}Copy{% endif %}</span></button>
+  </div>
+</div>

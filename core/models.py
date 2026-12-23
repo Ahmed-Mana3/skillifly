@@ -996,17 +996,29 @@ class AnalyticsVisit(models.Model):
     country = models.CharField(max_length=100, default="Unknown")
     city = models.CharField(max_length=100, default="Unknown")
     user_agent = models.TextField(null=True, blank=True)
+    # The site the visitor came from. Rows with an empty landing_page are older: their referer is the
+    # address of the portfolio page itself (analytics/sources.py reads both kinds).
     referer = models.TextField(null=True, blank=True)
+    landing_page = models.CharField(max_length=500, blank=True, default="", db_default="")
+    # One browser tab = one visit. visitor_id is a random id kept by the browser, so a second visit is recognised.
     session_id = models.CharField(max_length=255, db_index=True)
+    visitor_id = models.CharField(max_length=64, blank=True, default="", db_default="")
     duration_seconds = models.PositiveIntegerField(default=0)
+    page_views = models.PositiveIntegerField(default=1, db_default=1)
+    last_seen_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "created_at"], name="visit_user_created_idx")]
 
     def __str__(self):
         return f"Visit to {self.user.username} from {self.country}"
 
 class AnalyticsEvent(models.Model):
     visit = models.ForeignKey(AnalyticsVisit, on_delete=models.CASCADE, related_name="events")
-    event_type = models.CharField(max_length=50) # e.g., 'project_click'
+    # 'project_click' (opened a video), 'video_watch' (metadata: {'pct': 0-100}, uploaded videos only) or
+    # 'contact_click' (metadata: {'kind': 'whatsapp'}). At most one row per visit and video, or visit and kind.
+    event_type = models.CharField(max_length=50)
     project = models.ForeignKey('Project', on_delete=models.SET_NULL, null=True, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

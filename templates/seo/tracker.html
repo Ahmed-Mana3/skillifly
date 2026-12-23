@@ -1,0 +1,6 @@
+{% load static %}
+{# Visitor tracking for the owner's Visitor Insights page. On a video's own page, opening the page counts as opening the video. #}
+<script>
+    window.SF_ANALYTICS = { username: "{{ username|escapejs }}" };
+</script>
+<script src="{% static 'js/sf_analytics.js' %}?v=2" data-project="{{ project.id }}" defer></script>

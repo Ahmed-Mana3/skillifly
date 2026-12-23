@@ -1,357 +1,454 @@
 {% extends "core/base.html" %}
 {% load static %}
+{# Visitor Insights, both languages. Numbers and sentences: analytics/insights.py. #}
 
-{% block title %}Analytics Insights — Skillifly{% endblock %}
+{% block title %}{% if is_arabic_page %}زوار معرضك — Skillifly{% else %}Visitor Insights — Skillifly{% endif %}{% endblock %}
+{% block ambient_orbs %}{% endblock %}
 
 {% block extra_head %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% if is_arabic_page %}<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap" rel="stylesheet">{% endif %}
+<script>
+  // Days and hours follow the clock of whoever reads the page. Reload once, when the server used another one.
+  (function () {
+    try {
+      var zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (!zone || zone === '{{ time_zone|escapejs }}') return;
+      var pair = 'sf_tz=' + encodeURIComponent(zone);
+      if (document.cookie.split('; ').indexOf(pair) > -1) return;
+      document.cookie = pair + '; path=/; max-age=31536000; samesite=lax';
+      if (document.cookie.split('; ').indexOf(pair) > -1) location.reload();
+    } catch (e) { /* the default zone stays */ }
+  })();
+</script>
+<script defer src="{% static 'js/vendor/lucide.min.js' %}"></script>
+{% include "dashboard/_dash_system.html" %}
 <style>
-    .glass-card {
-        background: rgba(255, 255, 255, 0.7);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border: 1px solid rgba(255, 255, 255, 0.3);
-    }
+  .vi-page { --mark: #7c3aed; max-width: 70rem; margin: 0 auto; padding: 32px 20px 72px; }
+  .vi-page a { text-decoration: none; }
+  .vi-page [hidden] { display: none !important; }
+  .vi-back { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; font-size: 13.5px; font-weight: 700; color: #475569; }
+  .vi-back:hover { color: #6d28d9; }
+  .vi-page svg.lucide { width: 16px; height: 16px; flex: none; }
+  [dir="rtl"] .vi-back svg { transform: scaleX(-1); }
+  .vi-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 24px; }
+  .vi-page h1 { font-size: 30px; line-height: 1.25; font-weight: 800; margin: 6px 0 4px; }
+  .vi-lead { font-size: 15px; font-weight: 500; color: #475569; }
+  .vi-live { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; font-weight: 700; color: #047857; }
+  .vi-live i { width: 9px; height: 9px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 4px rgba(16, 185, 129, .2); }
+  .vi-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .vi-periods { display: inline-flex; padding: 4px; border-radius: 13px; background: #e9edf3; }
+  .vi-periods a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 700; color: #334155; white-space: nowrap; }
+  .vi-periods a:hover { color: #6d28d9; }
+  .vi-periods a[aria-current] { background: #fff; color: #0f172a; box-shadow: 0 1px 3px rgba(15, 23, 42, .16); }
+  .vi-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; font-size: 13.5px; font-weight: 700; color: #0f172a; cursor: pointer; white-space: nowrap; transition: background .15s ease, border-color .15s ease; }
+  .vi-btn:hover { background: #f5f3ff; border-color: #a78bfa; }
+  .vi-btn.is-main { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+  .vi-btn.is-main:hover { background: #6d28d9; }
+  .vi-note { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 22px; padding: 16px 20px; border-radius: 16px; background: #fffbeb; border: 1px solid #fde68a; font-size: 14px; font-weight: 600; line-height: 1.6; color: #78350f; }
+  .vi-note p { flex: 1 1 280px; }
 
-    .stat-card {
-        background: white;
-        border: 1px solid #F1F5F9;
-        transition: all 0.3s ease;
-    }
+  .vi-advice { display: grid; gap: 12px; margin-top: 26px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+  .vi-tip { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px 20px; border-radius: 18px; background: #f5f3ff; border: 1px solid #ddd6fe; }
+  .vi-tip h2 { display: flex; align-items: flex-start; gap: 9px; font-size: 15px; font-weight: 800; line-height: 1.5; color: #0f172a; }
+  .vi-tip h2 svg { width: 18px; height: 18px; margin-top: 2px; color: #6d28d9; }
+  .vi-tip p { font-size: 13.5px; font-weight: 500; line-height: 1.65; color: #334155; }
+  .vi-tip a { display: inline-flex; align-items: center; min-height: 32px; margin-top: auto; font-size: 13.5px; font-weight: 800; color: #6d28d9; }
+  .vi-tip a:hover { text-decoration: underline; }
 
-    .stat-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.05);
-    }
+  .vi-kpis { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 20px; }
+  .vi-kpi { padding: 20px 22px; min-width: 0; }
+  .vi-kpi + .vi-kpi { border-inline-start: 1px solid #e2e8f0; }
+  .vi-kpi dt { font-size: 13.5px; font-weight: 700; color: #475569; }
+  .vi-kpi dd { margin: 0; }
+  .vi-kpi .num { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 4px; font-size: 32px; font-weight: 800; line-height: 1.25; color: #0f172a; }
+  .vi-kpi .num.is-words { font-size: 26px; line-height: 40px; }
+  .vi-delta { font-size: 13px; font-weight: 700; color: #475569; white-space: nowrap; unicode-bidi: isolate; }
+  .vi-delta.is-up { color: #047857; } .vi-delta.is-down { color: #b91c1c; }
+  .vi-kpi .sub { margin-top: 4px; font-size: 13px; font-weight: 500; line-height: 1.55; color: #475569; }
 
-    .progress-bar {
-        height: 8px;
-        border-radius: 4px;
-        background: #F1F5F9;
-        overflow: hidden;
-    }
+  .vi-card { padding: 22px 24px; min-width: 0; scroll-margin-top: 84px; }
+  .vi-card > h2, .vi-head h2 { font-size: 17px; font-weight: 800; line-height: 1.5; color: #0f172a; }
+  .vi-sub { margin-top: 2px; font-size: 13.5px; font-weight: 500; line-height: 1.6; color: #475569; }
+  .vi-block { margin-top: 20px; }
+  .vi-grid { display: grid; gap: 20px; margin-top: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .vi-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+  .vi-empty { margin-top: 14px; font-size: 14px; font-weight: 500; line-height: 1.7; color: #475569; }
 
-    .progress-fill {
-        height: 100%;
-        background: linear-gradient(90deg, #3B82F6, #8B5CF6);
-        border-radius: 4px;
-        transition: width 1s ease-in-out;
-    }
+  .vi-chart { position: relative; margin-top: 16px; direction: ltr; outline-offset: 4px; }
+  .vi-chart svg { display: block; width: 100%; height: 240px; overflow: visible; }
+  .vi-chart text { font-size: 12px; font-weight: 600; fill: #64748b; font-family: inherit; }
+  .vi-tipbox { position: absolute; top: 0; z-index: 2; min-width: 150px; padding: 10px 13px; border-radius: 12px; background: #0f172a; color: #fff; font-size: 12.5px; font-weight: 600; line-height: 1.7; pointer-events: none; }
+  .vi-tipbox b { display: block; font-size: 13px; } .vi-tipbox span { display: flex; justify-content: space-between; gap: 16px; }
+  .vi-page details summary { display: inline-flex; align-items: center; min-height: 40px; font-size: 13.5px; font-weight: 700; color: #6d28d9; cursor: pointer; }
+  .vi-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  .vi-table :is(th, td) { padding: 8px 6px; border-bottom: 1px solid #e2e8f0; text-align: start; font-weight: 600; color: #334155; }
+  .vi-scroll { max-height: 320px; overflow: auto; }
 
-    @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
+  .vi-bars { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 13px; }
+  .vi-bars .line { display: flex; align-items: baseline; gap: 10px; font-size: 14px; font-weight: 700; color: #0f172a; }
+  .vi-bars .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vi-bars .kind { flex: none; font-size: 12.5px; font-weight: 600; color: #64748b; }
+  .vi-bars .n { margin-inline-start: auto; flex: none; font-variant-numeric: tabular-nums; }
+  .vi-bars .track { height: 8px; margin-top: 6px; border-radius: 0 4px 4px 0; background: #ede9fe; }
+  .vi-bars .track i { display: block; height: 100%; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--mark); }
+  [dir="rtl"] .vi-bars :is(.track, .track i) { border-radius: 4px 0 0 4px; }
+  .vi-foot { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e2e8f0; font-size: 13.5px; font-weight: 500; line-height: 1.7; color: #475569; }
 
-    .animate-fade-in {
-        animation: fadeIn 0.5s ease forwards;
-    }
+  .vi-share { margin-top: 18px; padding-top: 18px; border-top: 1px solid #e2e8f0; scroll-margin-top: 84px; }
+  .vi-share h3 { font-size: 14.5px; font-weight: 800; color: #0f172a; font-family: inherit; }
+  .vi-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .vi-pick select, .vi-pick input { min-height: 44px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #0f172a; font-weight: 600; }
+  .vi-pick select { padding: 0 12px; font-size: 16px; cursor: pointer; }
+  .vi-pick input { flex: 1 1 180px; min-width: 0; padding: 0 13px; font-size: 14px; direction: ltr; text-overflow: ellipsis; }
+
+  .vi-chips { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+  .vi-chips button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; font-size: 13.5px; font-weight: 700; color: #334155; cursor: pointer; }
+  .vi-chips button[aria-pressed="true"] { background: #0f172a; border-color: #0f172a; color: #fff; }
+  .vi-feed { list-style: none; margin: 10px 0 0; padding: 0; }
+  .vi-feed li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 16px; padding: 14px 0; border-top: 1px solid #e2e8f0; }
+  .vi-feed li:first-child { border-top: 0; }
+  .vi-feed .who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; font-size: 14.5px; font-weight: 800; color: #0f172a; }
+  .vi-feed .when { font-size: 13px; font-weight: 600; color: #64748b; white-space: nowrap; }
+  .vi-feed .did { grid-column: 1 / -1; font-size: 13.5px; font-weight: 500; line-height: 1.7; color: #334155; overflow-wrap: anywhere; }
+  .vi-page .sf-pill { font-size: 12px; letter-spacing: 0; text-transform: none; }
+  .vi-cities { margin-top: 12px; }
+
+  .vi-heat { width: 100%; margin-top: 14px; border-collapse: separate; border-spacing: 3px; table-layout: fixed; }
+  .vi-heat th { font-size: 12px; font-weight: 600; color: #475569; text-align: start; white-space: nowrap; }
+  .vi-heat thead th { text-align: center; } .vi-heat :is(th:first-child, thead td) { width: 84px; }
+  .vi-heat td.c { height: 26px; border-radius: 5px; background: #f1f5f9; }
+  .vi-heat td.l1 { background: #ddd6fe; } .vi-heat td.l2 { background: #c4b5fd; } .vi-heat td.l3 { background: #a78bfa; } .vi-heat td.l4 { background: #8b5cf6; } .vi-heat td.l5 { background: #6d28d9; }
+
+  .vi-about { margin-top: 28px; font-size: 13.5px; font-weight: 500; line-height: 1.8; color: #475569; }
+  .vi-about ul { margin: 4px 0 0; padding-inline-start: 20px; list-style: disc; } .vi-about a { font-weight: 700; color: #6d28d9; }
+  .vi-start { margin-top: 26px; padding: 28px; }
+  .vi-start > h2 { font-size: 20px; font-weight: 800; }
+  .vi-start .vi-share { border: 0; padding-top: 0; }
+
+  .vi-page h2 { font-family: 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: 0; }
+  [dir="rtl"] .vi-page, [dir="rtl"] .vi-page :is(h1, h2, h3, button, select) { font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; letter-spacing: 0; }
+
+  @media (max-width: 899px) { .vi-grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 767px) {
+    .vi-kpis { grid-template-columns: repeat(2, 1fr); }
+    .vi-kpi { padding: 16px; } .vi-kpi:nth-child(odd) { border-inline-start: 0; } .vi-kpi:nth-child(n+3) { border-top: 1px solid #e2e8f0; }
+    .vi-kpi .num { font-size: 27px; } .vi-kpi .num.is-words { font-size: 21px; line-height: 34px; }
+  }
+  @media (max-width: 639px) {
+    .vi-page { padding-inline: 16px; } .vi-card, .vi-start { padding: 18px 16px; }
+    .vi-tools, .vi-periods { width: 100%; } .vi-periods a { flex: 1; justify-content: center; padding: 0 6px; }
+    .vi-tools > .vi-btn { width: 100%; }
+    #videos .line { flex-wrap: wrap; gap: 0 10px; } #videos .name { flex: 1 1 0; } #videos .kind { order: 3; flex: 1 0 100%; }
+    .vi-feed li { grid-template-columns: minmax(0, 1fr); } .vi-feed .when { order: 3; }
+    .vi-heat { border-spacing: 2px; } .vi-heat :is(th:first-child, thead td) { width: 62px; } .vi-heat th { font-size: 11px; }
+  }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
+<div class="dash">
+<div class="vi-page">
 
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-8 animate-fade-in">
-        <div>
-            <a href="{% url 'dashboard' %}" class="inline-flex items-center gap-2 text-slate-500 hover:text-black transition-colors mb-4 group">
-                <svg class="w-4 h-4 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                <span class="font-bold text-xs uppercase tracking-widest">Back to Dashboard</span>
-            </a>
-            <h1 class="text-3xl sm:text-4xl font-bold text-black" style="font-family: 'Syne', sans-serif;">Visitor Insights</h1>
-            <p class="text-slate-500 font-medium mt-1">Real performance data for your portfolio.</p>
-        </div>
-
-        <div class="flex items-center gap-3 p-1.5 bg-slate-100 rounded-2xl w-fit">
-            <a href="?days=7" class="px-4 py-2 rounded-xl text-sm font-bold transition-all {% if active_days == 7 %}bg-white shadow-sm text-blue-600{% else %}text-slate-500 hover:bg-white/50{% endif %}">Last 7 Days</a>
-            <a href="?days=30" class="px-4 py-2 rounded-xl text-sm font-bold transition-all {% if active_days == 30 %}bg-white shadow-sm text-blue-600{% else %}text-slate-500 hover:bg-white/50{% endif %}">Last 30 Days</a>
-        </div>
+  <a class="vi-back" href="{% if is_arabic_page %}{% url 'arabic_dashboard' %}{% else %}{% url 'dashboard' %}{% endif %}"><i data-lucide="arrow-left"></i>{% if is_arabic_page %}لوحة التحكم{% else %}Dashboard{% endif %}</a>
+  <header class="vi-top">
+    <div>
+      <h1>{% if is_arabic_page %}زوار معرضك{% else %}Visitor Insights{% endif %}</h1>
+      <p class="vi-lead">{% if is_arabic_page %}من يزور معرضك، ومن أين جاء، وماذا شاهد.{% else %}Who visits your portfolio, where they come from and what they watch.{% endif %}</p>
+      {% if live_now %}<p class="vi-live"><i></i>{% if is_arabic_page %}يوجد من يشاهد معرضك الآن ({{ live_now }}){% else %}{{ live_now }} on your portfolio right now{% endif %}</p>{% endif %}
     </div>
-
-    {% if not has_data %}
-    <!-- Empty state -->
-    <div class="glass-card rounded-[2rem] p-8 mb-8 animate-fade-in flex flex-col sm:flex-row items-center gap-6">
-        <div class="w-14 h-14 rounded-2xl bg-blue-50 flex items-center justify-center shrink-0">
-            <svg class="w-7 h-7 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
-        </div>
-        <div>
-            <h3 class="text-lg font-bold text-black" style="font-family: 'Syne', sans-serif;">No visitor data yet</h3>
-            <p class="text-sm text-slate-500 mt-1 leading-relaxed">
-                Share your portfolio link on Instagram, WhatsApp, LinkedIn or your CV — every visit will show up here within seconds, along with where your visitors came from and what they clicked.
-            </p>
-        </div>
+    {% if has_data %}
+    <div class="vi-tools">
+      <nav class="vi-periods" aria-label="{% if is_arabic_page %}الفترة{% else %}Period{% endif %}">
+        {% for key, label, active in periods %}<a href="?days={{ key }}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+      </nav>
+      {% if total_views %}<a class="vi-btn" href="?days={{ period }}&amp;export=csv"><i data-lucide="download"></i>{% if is_arabic_page %}تنزيل لبرنامج Excel{% else %}Download for Excel{% endif %}</a>{% endif %}
     </div>
     {% endif %}
+  </header>
 
-    <!-- Stats Grid -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10 animate-fade-in" style="animation-delay: 0.1s;">
-        <!-- Total Views -->
-        <div class="stat-card p-6 rounded-3xl">
-            <p class="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">Total Views</p>
-            <div class="flex items-end justify-between gap-2">
-                <h2 class="text-4xl font-bold text-black">{{ total_views }}</h2>
-                {% if views_change != None %}
-                    <span class="text-xs font-bold px-2 py-1 rounded-lg flex items-center gap-1 {% if views_change >= 0 %}text-emerald-600 bg-emerald-50{% else %}text-rose-600 bg-rose-50{% endif %}" title="vs the previous {{ active_days }} days">
-                        {{ views_change|stringformat:"+d" }}%
-                    </span>
-                {% else %}
-                    <span class="text-[10px] font-black text-slate-400 bg-slate-50 px-2 py-1 rounded-lg" title="No data in the previous {{ active_days }} days to compare with.">NEW</span>
-                {% endif %}
-            </div>
-            <p class="text-[11px] text-slate-400 font-semibold mt-2">All-time: {{ all_time_views }} view{{ all_time_views|pluralize }}{% if legacy_views > 0 %} ({{ legacy_views }} pre-analytics){% endif %}</p>
-        </div>
-        <!-- Unique Visitors -->
-        <div class="stat-card p-6 rounded-3xl">
-            <p class="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">Unique Visitors</p>
-            <div class="flex items-end justify-between gap-2">
-                <h2 class="text-4xl font-bold text-black">{{ unique_visitors }}</h2>
-                {% if visitors_change != None %}
-                    <span class="text-xs font-bold px-2 py-1 rounded-lg flex items-center gap-1 {% if visitors_change >= 0 %}text-emerald-600 bg-emerald-50{% else %}text-rose-600 bg-rose-50{% endif %}" title="vs the previous {{ active_days }} days">
-                        {{ visitors_change|stringformat:"+d" }}%
-                    </span>
-                {% else %}
-                    <span class="text-[10px] font-black text-slate-400 bg-slate-50 px-2 py-1 rounded-lg" title="No data in the previous {{ active_days }} days to compare with.">NEW</span>
-                {% endif %}
-            </div>
-            <p class="text-[11px] text-slate-400 font-semibold mt-2">{% if views_per_visitor %}≈ {{ views_per_visitor }} views per visitor{% else %}&nbsp;{% endif %}</p>
-        </div>
-        <!-- Avg Time -->
-        <div class="stat-card p-6 rounded-3xl">
-            <p class="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">Avg. Time (Min)</p>
-            <div class="flex items-end justify-between gap-2">
-                <h2 class="text-4xl font-bold text-black">{{ avg_duration }}</h2>
-                {% if duration_change != None %}
-                    <span class="text-xs font-bold px-2 py-1 rounded-lg flex items-center gap-1 {% if duration_change >= 0 %}text-emerald-600 bg-emerald-50{% else %}text-rose-600 bg-rose-50{% endif %}" title="vs the previous {{ active_days }} days">
-                        {{ duration_change|stringformat:"+d" }}%
-                    </span>
-                {% else %}
-                    <span class="text-[10px] font-black text-slate-400 bg-slate-50 px-2 py-1 rounded-lg" title="No data in the previous {{ active_days }} days to compare with.">NEW</span>
-                {% endif %}
-            </div>
-            <p class="text-[11px] text-slate-400 font-semibold mt-2">How long visitors stay on average</p>
-        </div>
-        <!-- Bounce Rate -->
-        <div class="stat-card p-6 rounded-3xl">
-            <p class="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">Bounce Rate</p>
-            <div class="flex items-end justify-between gap-2">
-                <h2 class="text-4xl font-bold text-black">{{ bounce_rate }}%</h2>
-                {% if bounce_change != None and bounce_change != 0 %}
-                    <span class="text-xs font-bold px-2 py-1 rounded-lg flex items-center gap-1 {% if bounce_change <= 0 %}text-emerald-600 bg-emerald-50{% else %}text-rose-600 bg-rose-50{% endif %}" title="vs the previous {{ active_days }} days — lower is better">
-                        {{ bounce_change|stringformat:"+d" }}%
-                    </span>
-                {% else %}
-                    <span class="text-[10px] font-black text-slate-400 bg-slate-50 px-2 py-1 rounded-lg">&nbsp;</span>
-                {% endif %}
-            </div>
-            <p class="text-[11px] text-slate-400 font-semibold mt-2">Visitors who left within 10 seconds</p>
-        </div>
+  {% if not is_live %}
+  <div class="vi-note">
+    <p>{% if is_arabic_page %}معرضك غير منشور الآن، فلن تُسجَّل زيارات جديدة حتى تنشره.{% else %}Your portfolio is not public right now, so no new visits are counted until you publish it.{% endif %}</p>
+    <a class="vi-btn is-main" href="{% if is_arabic_page %}{% url 'arabic_dashboard' %}{% else %}{% url 'dashboard' %}{% endif %}">{% if is_arabic_page %}انشر معرضك{% else %}Publish it{% endif %}</a>
+  </div>
+  {% endif %}
+
+  {% if not has_data %}
+  <section class="sf-card vi-start">
+    <h2>{% if is_arabic_page %}لا توجد زيارات بعد{% else %}No visits yet{% endif %}</h2>
+    <p class="vi-sub">{% if is_arabic_page %}شارك معرضك، وستظهر هنا كل زيارة خلال ثوانٍ: من أين جاءت، وأي فيديو شاهدت، وهل حاول الزائر التواصل معك.{% else %}Share your portfolio and every visit shows up here within seconds: where it came from, which videos were opened and whether the visitor tried to contact you.{% endif %}</p>
+    {% include "dashboard/_insights_share.html" %}
+  </section>
+  {% else %}
+
+  {% if not total_views %}
+  <div class="vi-note"><p>{% if is_arabic_page %}لا توجد زيارات في آخر {{ period_words }}. أول زيارة لمعرضك كانت في {{ first_day }}.{% else %}No visits in the last {{ period_words }}. Your first visit was on {{ first_day }}.{% endif %}</p><a class="vi-btn" href="?days=all">{% if is_arabic_page %}اعرض كل الوقت{% else %}Show all time{% endif %}</a></div>
+  {% endif %}
+
+  {% if advice %}
+  <section class="vi-advice" aria-label="{% if is_arabic_page %}ما تقوله الأرقام{% else %}What the numbers say{% endif %}">
+    {% for tip in advice %}
+    <div class="vi-tip"><h2><i data-lucide="{{ tip.icon }}"></i>{{ tip.title }}</h2><p>{{ tip.text }}</p><a href="{{ tip.href }}">{{ tip.action }}</a></div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <dl class="sf-card vi-kpis">
+    <div class="vi-kpi">
+      <dt>{% if is_arabic_page %}الزيارات{% else %}Visits{% endif %}</dt>
+      <dd class="num">{{ total_views }}{% include "dashboard/_insights_delta.html" with d=views_change %}</dd>
+      <dd class="sub">{% if is_arabic_page %}من {{ people_text }}{% if returning %}، منهم {{ returning }} عادوا مرة أخرى{% endif %}{% else %}from {{ people_text }}{% if returning %}, {{ returning }} came back{% endif %}{% endif %}</dd>
     </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-fade-in" style="animation-delay: 0.2s;">
-        <!-- Main Chart -->
-        <div class="lg:col-span-2 glass-card rounded-[2rem] p-8">
-            <div class="flex items-start justify-between mb-8 gap-4">
-                <div>
-                    <h3 class="text-lg font-bold text-black" style="font-family: 'Syne', sans-serif;">Traffic Overview</h3>
-                    {% if best_day and best_day.value > 0 %}
-                    <p class="text-xs text-slate-400 font-bold mt-1">Best day: {{ best_day.label }} · {{ best_day.value }} view{{ best_day.value|pluralize }}</p>
-                    {% endif %}
-                </div>
-            </div>
-            <div class="h-[300px]">
-                <canvas id="viewsChart"></canvas>
-            </div>
-        </div>
-
-        <!-- Top Projects -->
-        <div class="glass-card rounded-[2rem] p-8">
-            <h3 class="text-lg font-bold text-black mb-2" style="font-family: 'Syne', sans-serif;">Project Clicks</h3>
-            <p class="text-xs text-slate-400 font-bold mb-6">
-                {% if ctr > 0 %}{{ ctr }}% of visitors opened a project{% elif total_views > 0 %}No project opens yet this period{% else %}% of visitors who open a project shows here{% endif %}
-            </p>
-            <div class="space-y-6">
-                {% for project in top_projects %}
-                <div>
-                    <div class="flex justify-between items-center mb-2">
-                        <span class="text-sm font-bold text-slate-700 truncate pr-4">{{ project.title }}</span>
-                        <span class="text-xs font-black text-blue-600 whitespace-nowrap">{{ project.clicks }} click{{ project.clicks|pluralize }} · {{ project.percentage }}%</span>
-                    </div>
-                    <div class="progress-bar">
-                        <div class="progress-fill" style="width: {{ project.percentage }}%"></div>
-                    </div>
-                </div>
-                {% empty %}
-                <div class="text-center py-10">
-                    <p class="text-sm text-slate-400 font-medium">No project clicks recorded in this period.</p>
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-
-        <!-- Traffic Sources -->
-        <div class="glass-card rounded-[2rem] p-8">
-            <h3 class="text-lg font-bold text-black mb-6" style="font-family: 'Syne', sans-serif;">Traffic Sources</h3>
-            <div class="space-y-4">
-                {% for src in traffic_sources %}
-                <div class="flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-                            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 010 5.656l-3 3a4 4 0 01-5.656-5.656l1.5-1.5M10.172 13.828a4 4 0 010-5.656l3-3a4 4 0 015.656 5.656l-1.5 1.5" />
-                            </svg>
-                        </div>
-                        <span class="text-sm font-bold text-slate-700 truncate">{{ src.name }}</span>
-                    </div>
-                    <div class="text-right shrink-0">
-                        <span class="text-xs font-black text-slate-500 block">{{ src.count }}</span>
-                        <span class="text-[10px] font-bold text-slate-400">{{ src.percentage }}%</span>
-                    </div>
-                </div>
-                {% empty %}
-                <p class="text-sm text-slate-400 text-center py-8 font-medium">Waiting for visitor data...</p>
-                {% endfor %}
-            </div>
-        </div>
-
-        <!-- Devices -->
-        <div class="glass-card rounded-[2rem] p-8">
-            <h3 class="text-lg font-bold text-black mb-6" style="font-family: 'Syne', sans-serif;">Devices</h3>
-            <div class="space-y-5">
-                {% for device in devices %}
-                <div>
-                    <div class="flex justify-between items-center mb-2">
-                        <span class="text-sm font-bold text-slate-700">{{ device.name }}</span>
-                        <span class="text-xs font-black text-purple-600">{{ device.count }} · {{ device.percentage }}%</span>
-                    </div>
-                    <div class="progress-bar">
-                        <div class="progress-fill" style="width: {{ device.percentage }}%; background: linear-gradient(90deg,#8B5CF6,#EC4899);"></div>
-                    </div>
-                </div>
-                {% empty %}
-                <p class="text-sm text-slate-400 text-center py-8 font-medium">Waiting for visitor data...</p>
-                {% endfor %}
-            </div>
-            {% if browsers %}
-            <div class="mt-6 pt-5 border-t border-slate-100">
-                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Top Browsers</p>
-                <div class="flex flex-wrap gap-2">
-                    {% for browser, count in browsers %}
-                    <span class="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg">{{ browser }} · {{ count }}</span>
-                    {% endfor %}
-                </div>
-            </div>
-            {% endif %}
-        </div>
-
-        <!-- Locations -->
-        <div class="glass-card rounded-[2rem] p-8">
-            <h3 class="text-lg font-bold text-black mb-6" style="font-family: 'Syne', sans-serif;">Top Locations</h3>
-            <div class="space-y-4">
-                {% for loc in top_locations %}
-                <div class="flex items-center justify-between p-3 rounded-2xl hover:bg-slate-50 transition-colors">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500 shrink-0">
-                            {% if loc.country == 'Unknown' %}?{% else %}{{ loc.country|slice:":2"|upper }}{% endif %}
-                        </div>
-                        <span class="text-sm font-bold text-slate-700 truncate">{{ loc.country }}</span>
-                    </div>
-                    <div class="text-right shrink-0">
-                        <span class="text-xs font-black text-slate-500 block">{{ loc.count }} visitor{{ loc.count|pluralize }}</span>
-                        <span class="text-[10px] font-bold text-slate-400">{{ loc.percentage }}%</span>
-                    </div>
-                </div>
-                {% empty %}
-                <p class="text-sm text-slate-400 text-center py-8 font-medium">Waiting for visitor data...</p>
-                {% endfor %}
-            </div>
-        </div>
+    <div class="vi-kpi">
+      <dt>{% if is_arabic_page %}فتحوا فيديو{% else %}Opened a video{% endif %}</dt>
+      <dd class="num">{{ opened }}{% include "dashboard/_insights_delta.html" with d=opened_change %}</dd>
+      <dd class="sub">{% if total_views %}{% if is_arabic_page %}{{ opened_share }}% من الزيارات{% else %}{{ opened_share }}% of visits{% endif %}{% endif %}</dd>
     </div>
-
-    <!-- Tip -->
-    <div class="mt-8 glass-card rounded-[2rem] p-6 flex items-start gap-4 animate-fade-in" style="animation-delay: 0.3s;">
-        <div class="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center shrink-0">
-            <svg class="w-5 h-5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-            </svg>
-        </div>
-        <p class="text-sm text-slate-500 leading-relaxed font-medium">
-            <span class="font-bold text-slate-700">Tip:</span>
-            Bot visits and your own visits are automatically excluded, so these numbers reflect real people. Compare the last 30 days against the previous period using the badges above to see whether your sharing efforts are paying off.
-        </p>
+    <div class="vi-kpi">
+      <dt>{% if is_arabic_page %}ضغطوا للتواصل معك{% else %}Clicked to contact you{% endif %}</dt>
+      <dd class="num">{{ contacted }}{% include "dashboard/_insights_delta.html" with d=contacted_change %}</dd>
+      <dd class="sub">{% if is_arabic_page %}واتساب أو هاتف أو بريد أو حجز{% else %}WhatsApp, phone, email or booking{% endif %}</dd>
     </div>
+    <div class="vi-kpi">
+      <dt>{% if is_arabic_page %}مدة الزيارة المعتادة{% else %}Typical visit{% endif %}</dt>
+      <dd class="num is-words">{{ typical_time }}{% include "dashboard/_insights_delta.html" with d=time_change %}</dd>
+      <dd class="sub">{% if total_views %}{% if is_arabic_page %}{{ bounce_rate }}% غادروا خلال 10 ثوانٍ{% else %}{{ bounce_rate }}% left within 10 seconds{% endif %}{% endif %}</dd>
+    </div>
+  </dl>
+
+  {% if total_views %}
+  <section class="sf-card vi-card vi-block">
+    <h2>{% if is_arabic_page %}{% if step == 'day' %}الزيارات يوميًا{% elif step == 'week' %}الزيارات أسبوعيًا{% else %}الزيارات شهريًا{% endif %}{% else %}Visits per {{ step }}{% endif %}</h2>
+    {% if best_point %}<p class="vi-sub">{% if is_arabic_page %}الأعلى: {{ best_point.label }} ({{ best_point.views }}){% else %}Highest: {{ best_point.label }} ({{ best_point.views }}){% endif %}</p>{% endif %}
+    <div class="vi-chart" id="vi-chart" tabindex="0" role="img" aria-label="{% if is_arabic_page %}رسم بياني لعدد الزيارات. الأرقام في الجدول بالأسفل.{% else %}Chart of the number of visits. The numbers are in the table below.{% endif %}"></div>
+    {{ points|json_script:"vi-points" }}
+    <details>
+      <summary>{% if is_arabic_page %}اعرض الأرقام في جدول{% else %}Show as a table{% endif %}</summary>
+      <div class="vi-scroll"><table class="vi-table">
+        <thead><tr>{% if is_arabic_page %}<th>التاريخ</th><th>الزيارات</th><th>فتحوا فيديو</th><th>تواصلوا</th>{% else %}<th>Date</th><th>Visits</th><th>Opened a video</th><th>Contacted</th>{% endif %}</tr></thead>
+        <tbody>{% for p in points reversed %}<tr><td>{{ p.label }}</td><td>{{ p.views }}</td><td>{{ p.opened }}</td><td>{{ p.contacted }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+  </section>
+
+  <div class="vi-grid">
+    <section class="sf-card vi-card" id="sources">
+      <h2>{% if is_arabic_page %}من أين جاؤوا{% else %}Where they came from{% endif %}</h2>
+      <ul class="vi-bars">
+        {% for row in traffic_sources %}
+        <li><div class="line"><span class="name">{{ row.name }}</span><span class="kind">{{ row.percentage }}%</span><span class="n">{{ row.count }}</span></div><div class="track"><i style="width: {{ row.width }}%"></i></div></li>
+        {% endfor %}
+      </ul>
+      {% include "dashboard/_insights_share.html" %}
+    </section>
+
+    <section class="sf-card vi-card" id="videos">
+      <h2>{% if is_arabic_page %}الفيديوهات التي فتحوها{% else %}Videos they opened{% endif %}</h2>
+      {% if top_projects %}
+      <ul class="vi-bars">
+        {% for row in top_projects|slice:":10" %}
+        <li><div class="line"><span class="name" dir="auto">{{ row.title }}</span><span class="kind">{% if is_arabic_page %}{% if row.is_reel %}ريل{% else %}فيديو{% endif %}{% if row.watched != None %} · شوهد {{ row.watched }}% في المتوسط{% endif %}{% else %}{% if row.is_reel %}Reel{% else %}Video{% endif %}{% if row.watched != None %} · {{ row.watched }}% watched on average{% endif %}{% endif %}</span><span class="n">{{ row.clicks }}</span></div><div class="track"><i style="width: {{ row.width }}%"></i></div></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="vi-empty">{% if is_arabic_page %}لم يفتح أحد فيديو في هذه الفترة.{% else %}Nobody opened a video in this period.{% endif %}</p>
+      {% endif %}
+      {% if unopened_projects and top_projects %}
+      <details class="vi-foot">
+        <summary>{% if is_arabic_page %}فيديوهات لم يفتحها أحد ({{ unopened_projects|length }}){% else %}Not opened by anyone ({{ unopened_projects|length }}){% endif %}</summary>
+        <p>{% for row in unopened_projects %}<bdi>{{ row.title }}</bdi>{% if not forloop.last %}{% if is_arabic_page %}، {% else %}, {% endif %}{% endif %}{% endfor %}</p>
+      </details>
+      {% endif %}
+      <p class="vi-foot">{% if is_arabic_page %}نسبة المشاهدة تظهر للفيديوهات المرفوعة على Skillifly فقط.{% else %}How much was watched is known only for videos uploaded to Skillifly.{% endif %}</p>
+    </section>
+  </div>
+
+  <section class="sf-card vi-card vi-block" id="visits">
+    <div class="vi-head">
+      <h2>{% if is_arabic_page %}آخر الزيارات{% else %}Latest visits{% endif %}</h2>
+      <div class="vi-chips" role="group" aria-label="{% if is_arabic_page %}تصفية الزيارات{% else %}Filter visits{% endif %}">
+        <button type="button" data-show="all" aria-pressed="true">{% if is_arabic_page %}الكل{% else %}All{% endif %}</button>
+        <button type="button" data-show="interested" aria-pressed="false">{% if is_arabic_page %}المهتمون{% else %}Interested{% endif %}</button>
+        <button type="button" data-show="contacted" aria-pressed="false">{% if is_arabic_page %}تواصلوا معك{% else %}Contacted you{% endif %}</button>
+      </div>
+    </div>
+    <ul class="vi-feed">
+      {% for v in feed %}
+      <li data-kinds="all{% if v.interested %} interested{% endif %}{% if v.contacts %} contacted{% endif %}"{% if forloop.counter > 10 %} data-late hidden{% endif %}>
+        <div class="who">
+          <span>{% if v.city or v.country %}{% if v.city %}<bdi>{{ v.city }}</bdi>{% if v.country %}{% if is_arabic_page %}، {% else %}, {% endif %}{% endif %}{% endif %}<bdi data-cc="{{ v.code }}">{{ v.country }}</bdi>{% elif is_arabic_page %}مكان غير معروف{% else %}Unknown place{% endif %}</span>
+          {% if v.contacts %}<span class="sf-pill pill-active">{% if is_arabic_page %}تواصل معك{% else %}Contacted you{% endif %}</span>{% elif v.interested %}<span class="sf-pill pill-brand">{% if is_arabic_page %}مهتم{% else %}Interested{% endif %}</span>{% endif %}
+          {% if v.nth > 1 %}<span class="sf-pill pill-warn">{% if is_arabic_page %}الزيارة رقم {{ v.nth }}{% else %}Visit no. {{ v.nth }}{% endif %}</span>{% endif %}
+        </div>
+        <span class="when">{{ v.when }}</span>
+        <p class="did">{% if is_arabic_page %}{% if v.known_source %}من {{ v.source }} · {% endif %}{{ v.device }}{% if v.seconds %} · بقي {{ v.duration }}{% endif %}{% else %}{% if v.known_source %}From {{ v.source }} · {% endif %}{{ v.device }}{% if v.seconds %} · stayed {{ v.duration }}{% endif %}{% endif %}{% if v.videos %}<br>{% if is_arabic_page %}فتح: {% else %}Opened: {% endif %}{% for x in v.videos %}<bdi>{{ x.title }}</bdi>{% if x.pct != None %} ({{ x.pct }}%){% endif %}{% if not forloop.last %}{% if is_arabic_page %}، {% else %}, {% endif %}{% endif %}{% endfor %}{% if v.more_videos %} +{{ v.more_videos }}{% endif %}{% endif %}{% if v.contacts or v.socials %}<br>{% if is_arabic_page %}ضغط على: {% else %}Clicked: {% endif %}{% for c in v.contacts %}{{ c }}{% if not forloop.last or v.socials %}{% if is_arabic_page %}، {% else %}, {% endif %}{% endif %}{% endfor %}{% for c in v.socials %}{{ c }}{% if not forloop.last %}{% if is_arabic_page %}، {% else %}, {% endif %}{% endif %}{% endfor %}{% endif %}</p>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="vi-empty" id="vi-none" hidden>{% if is_arabic_page %}لا توجد زيارات من هذا النوع في هذه الفترة.{% else %}No visits like this in this period.{% endif %}</p>
+    {% if feed|length > 10 %}<button type="button" class="vi-btn" id="vi-more">{% if is_arabic_page %}اعرض المزيد{% else %}Show more{% endif %}</button>{% endif %}
+  </section>
+
+  <div class="vi-grid">
+    <section class="sf-card vi-card">
+      <h2>{% if is_arabic_page %}كيف حاولوا التواصل معك{% else %}How they tried to reach you{% endif %}</h2>
+      {% if contact_rows or social_rows %}
+      <ul class="vi-bars">
+        {% for row in contact_rows %}<li><div class="line"><span class="name">{{ row.name }}</span><span class="n">{{ row.count }}</span></div><div class="track"><i style="width: {{ row.width }}%"></i></div></li>{% endfor %}
+      </ul>
+      {% if social_rows %}<p class="vi-foot">{% if is_arabic_page %}وفتحوا حساباتك: {% else %}They also opened your profiles: {% endif %}{% for row in social_rows %}{{ row.name }} ({{ row.count }}){% if not forloop.last %}{% if is_arabic_page %}، {% else %}, {% endif %}{% endif %}{% endfor %}</p>{% endif %}
+      {% else %}
+      <p class="vi-empty">{% if is_arabic_page %}لم يضغط أحد على رقمك أو بريدك أو حساباتك في هذه الفترة.{% else %}Nobody clicked your number, email or profiles in this period.{% endif %}</p>
+      {% endif %}
+    </section>
+
+    <section class="sf-card vi-card">
+      <h2>{% if is_arabic_page %}من أي بلد يزورونك{% else %}Where they are{% endif %}</h2>
+      {% if top_locations %}
+      <ul class="vi-bars">
+        {% for row in top_locations %}<li><div class="line"><span class="name" data-cc="{{ row.code }}">{{ row.country }}</span><span class="kind">{{ row.percentage }}%</span><span class="n">{{ row.count }}</span></div><div class="track"><i style="width: {{ row.width }}%"></i></div></li>{% endfor %}
+      </ul>
+      {% if top_cities %}<p class="vi-foot">{% if is_arabic_page %}أكثر المدن: {% else %}Top cities: {% endif %}{% for city in top_cities %}<bdi>{{ city }}</bdi>{% if not forloop.last %}{% if is_arabic_page %}، {% else %}, {% endif %}{% endif %}{% endfor %}</p>{% endif %}
+      {% endif %}
+      {% if unknown_locations %}<p class="{% if top_locations %}vi-foot{% else %}vi-empty{% endif %}">{% if is_arabic_page %}زيارات لم نعرف مكانها: {{ unknown_locations }}{% else %}Visits with an unknown place: {{ unknown_locations }}{% endif %}</p>{% endif %}
+    </section>
+
+    <section class="sf-card vi-card">
+      <h2>{% if is_arabic_page %}متى يزورونك{% else %}When they visit{% endif %}</h2>
+      {% if times %}
+      <p class="vi-sub">{% if is_arabic_page %}الأكثر نشاطًا: {{ times.best_day }}، {{ times.best_block }}. وقت مناسب لنشر عمل جديد.{% else %}Busiest: {{ times.best_day }}, {{ times.best_block }}. A good time to post new work.{% endif %}</p>
+      <table class="vi-heat">
+        <thead><tr><td></td>{% for h in times.hours %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for row in times.rows %}<tr><th scope="row">{{ row.day }}</th>{% for c in row.cells %}<td class="c l{{ c.level }}" title="{{ row.day }}{% if is_arabic_page %}،{% else %},{% endif %} {{ c.block }}: {{ c.count }}"><span class="sr-only">{{ c.count }}</span></td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+      {% else %}
+      <p class="vi-empty">{% if is_arabic_page %}يظهر هنا أفضل وقت للنشر بعد {{ min_visits_for_times }} زيارة في الفترة المختارة. لديك الآن {{ total_views }}.{% else %}The best time to post shows here after {{ min_visits_for_times }} visits in the chosen period. You have {{ total_views }} so far.{% endif %}</p>
+      {% endif %}
+    </section>
+
+    <section class="sf-card vi-card">
+      <h2>{% if is_arabic_page %}الأجهزة{% else %}Devices{% endif %}</h2>
+      <ul class="vi-bars">
+        {% for row in devices %}<li><div class="line"><span class="name">{{ row.name }}</span><span class="kind">{{ row.percentage }}%</span><span class="n">{{ row.count }}</span></div><div class="track"><i style="width: {{ row.width }}%"></i></div></li>{% endfor %}
+      </ul>
+      <p class="vi-foot">{% if is_arabic_page %}المتصفحات: {% else %}Browsers: {% endif %}{% for name, n in browsers %}{{ name }} ({{ n }}){% if not forloop.last %}{% if is_arabic_page %}، {% else %}, {% endif %}{% endif %}{% endfor %}</p>
+    </section>
+  </div>
+  {% endif %}
+
+  <details class="vi-about">
+    <summary>{% if is_arabic_page %}كيف تُحسب هذه الأرقام؟{% else %}How are these counted?{% endif %}</summary>
+    <ul>
+      {% if is_arabic_page %}
+      <li>الزيارة الواحدة هي فتح معرضك في نافذة واحدة، مهما كان عدد الصفحات التي شاهدها الزائر.</li>
+      <li>لا نحسب الروبوتات ولا زياراتك أنت من أي متصفح فتحت فيه هذه الصفحة.{% if custom_domain %} <a href="https://{{ custom_domain }}/?sf_me=1" target="_blank" rel="noopener">لا تحسب زياراتي على {{ custom_domain }} من هذا المتصفح</a>{% endif %}</li>
+      <li>المقارنة تكون مع المدة نفسها قبلها مباشرة، وتظهر فقط عندما تكون لدينا بيانات عنها.</li>
+      <li>ضغطات التواصل والزوار العائدون يُحسبون منذ تحديث هذه الصفحة، فلن تجدهم في الزيارات الأقدم.</li>
+      <li>الأيام والساعات بتوقيت {{ time_zone }}. عدد الزيارات منذ {{ first_day }}: {{ all_time_views }}.</li>
+      {% else %}
+      <li>One visit is your portfolio opened in one tab, however many pages the visitor sees.</li>
+      <li>Bots are left out, and so are your own visits from any browser where you have opened this page.{% if custom_domain %} <a href="https://{{ custom_domain }}/?sf_me=1" target="_blank" rel="noopener">Don’t count me on {{ custom_domain }} in this browser</a>{% endif %}</li>
+      <li>Changes compare with the same length of time just before, and only show when we have data for it.</li>
+      <li>Contact clicks and returning visitors are counted since this page was updated, so older visits don’t have them.</li>
+      <li>Days and hours are in {{ time_zone }} time. Visits since {{ first_day }}: {{ all_time_views }}.</li>
+      {% endif %}
+    </ul>
+  </details>
+  {% endif %}
+
+</div>
 </div>
 
 <script>
-    const ctx = document.getElementById('viewsChart').getContext('2d');
-    const chartData = {{ chart_data|safe }};
+document.addEventListener('DOMContentLoaded', () => {
+  const ar = {{ is_arabic_page|yesno:"true,false" }};
+  const $ = id => document.getElementById(id);
+  if (window.lucide) lucide.createIcons();
+  // The owner's own visits from this browser stop counting, signed in or not (sf_analytics.js)
+  try { localStorage.setItem('sf_owner:{{ request.user.username|escapejs }}', '1'); } catch (e) { /* private window */ }
 
-    new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: chartData.map(d => d.label),
-            datasets: [
-                {
-                    label: 'Views',
-                    data: chartData.map(d => d.views),
-                    borderColor: '#3B82F6',
-                    backgroundColor: 'rgba(59, 130, 246, 0.05)',
-                    borderWidth: 4,
-                    tension: 0.4,
-                    fill: true,
-                    pointBackgroundColor: '#fff',
-                    pointBorderColor: '#3B82F6',
-                    pointBorderWidth: 2,
-                    pointRadius: 4,
-                    pointHoverRadius: 6
-                },
-                {
-                    label: 'Unique Visitors',
-                    data: chartData.map(d => d.visitors),
-                    borderColor: '#8B5CF6',
-                    backgroundColor: 'transparent',
-                    borderWidth: 2.5,
-                    tension: 0.4,
-                    fill: false,
-                    pointBackgroundColor: '#fff',
-                    pointBorderColor: '#8B5CF6',
-                    pointBorderWidth: 2,
-                    pointRadius: 3,
-                    pointHoverRadius: 5
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    display: true,
-                    position: 'bottom',
-                    labels: { usePointStyle: true, boxWidth: 8, font: { size: 11, weight: '600' }, color: '#64748B' }
-                }
-            },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: { color: '#F1F5F9' },
-                    ticks: { font: { size: 10, weight: '600' }, color: '#94A3B8', stepSize: 1, precision: 0 }
-                },
-                x: {
-                    grid: { display: false },
-                    ticks: {
-                        font: { size: 10, weight: '600' }, color: '#94A3B8',
-                        maxRotation: 0,
-                        autoSkip: true,
-                        maxTicksLimit: 10
-                    }
-                }
-            }
-        }
+  // Country names in the page's language
+  try {
+    const names = new Intl.DisplayNames([ar ? 'ar' : 'en'], { type: 'region' });
+    document.querySelectorAll('[data-cc]').forEach(el => { if (el.dataset.cc) el.textContent = names.of(el.dataset.cc); });
+  } catch (e) { /* the stored English name stays */ }
+
+  const pick = $('vi-place'), url = $('vi-url'), copy = $('vi-copy');
+  if (pick) {
+    const label = copy.querySelector('span'), idle = label.textContent;
+    pick.addEventListener('change', () => { url.value = pick.value; });
+    url.addEventListener('focus', () => url.select());
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(url.value); } catch (e) { url.select(); document.execCommand('copy'); }
+      label.textContent = ar ? 'تم النسخ' : 'Copied';
+      setTimeout(() => { label.textContent = idle; }, 1800);
     });
+  }
+
+  const rows = [...document.querySelectorAll('.vi-feed li')], more = $('vi-more');
+  if (rows.length) {
+    let kind = 'all', open = false;
+    const show = () => {
+      const match = rows.filter(li => li.dataset.kinds.split(' ').includes(kind));
+      rows.forEach(li => { li.hidden = true; });
+      match.slice(0, open ? undefined : 10).forEach(li => { li.hidden = false; });
+      $('vi-none').hidden = match.length > 0;
+      if (more) more.hidden = open || match.length <= 10;
+    };
+    document.querySelectorAll('.vi-chips button').forEach(button => button.addEventListener('click', () => {
+      kind = button.dataset.show; open = false;
+      document.querySelectorAll('.vi-chips button').forEach(b => b.setAttribute('aria-pressed', b === button));
+      show();
+    }));
+    if (more) more.addEventListener('click', () => { open = true; show(); });
+  }
+
+  const box = $('vi-chart');
+  if (!box) return;
+  const points = JSON.parse($('vi-points').textContent), H = 240, top = 14, bottom = 30, left = 34, right = 10;
+  const words = ar ? ['زيارات', 'فتحوا فيديو', 'تواصلوا'] : ['Visits', 'Opened a video', 'Contacted'];
+  let at = -1;
+  function draw() {
+    const W = box.clientWidth, highest = Math.max(1, ...points.map(p => p.views));
+    const unit = 10 ** Math.floor(Math.log10(highest / 4 || 1)), rough = highest / 4;
+    const step = Math.max(1, [1, 2, 5, 10].map(m => m * unit).find(s => s >= rough) || 1), max = Math.ceil(highest / step) * step;
+    const x = i => points.length < 2 ? (left + W - right) / 2 : left + i * (W - left - right) / (points.length - 1);
+    const y = v => top + (1 - v / max) * (H - top - bottom);
+    let svg = '';
+    for (let v = 0; v <= max; v += step) svg += `<line x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}" stroke="#e2e8f0"/><text x="${left - 9}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    const every = Math.ceil(points.length / Math.max(2, Math.floor(W / 95))), last = points.length - 1;
+    points.forEach((p, i) => { if ((last - i) % every === 0) svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="${last && i === last ? 'end' : i === 0 && last ? 'start' : 'middle'}">${p.label}</text>`; });
+    const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.views).toFixed(1)}`).join('');
+    svg += `<path d="${path}L${x(last)} ${y(0)}L${x(0)} ${y(0)}Z" fill="#7c3aed" fill-opacity=".1"/><path d="${path}" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const dot = i => `<circle cx="${x(i)}" cy="${y(points[i].views)}" r="4.5" fill="#7c3aed" stroke="#fff" stroke-width="2"/>`;
+    if (at >= 0) svg += `<line x1="${x(at)}" x2="${x(at)}" y1="${top}" y2="${y(0)}" stroke="#94a3b8"/>`;
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${svg}${dot(at >= 0 ? at : last)}</svg>`;
+    if (at >= 0) {
+      const p = points[at], tip = document.createElement('div');
+      tip.className = 'vi-tipbox'; tip.dir = ar ? 'rtl' : 'ltr';
+      tip.innerHTML = `<b>${p.label}</b>` + [p.views, p.opened, p.contacted].map((n, i) => `<span>${words[i]}<em style="font-style:normal">${n}</em></span>`).join('');
+      box.append(tip);
+      const w = tip.offsetWidth;
+      tip.style.left = Math.max(0, Math.min(W - w, x(at) > W / 2 ? x(at) - w - 14 : x(at) + 14)) + 'px';
+    }
+  }
+  const nearest = e => {
+    const r = box.getBoundingClientRect(), share = (e.clientX - r.left - left) / (r.width - left - right);
+    return Math.max(0, Math.min(points.length - 1, Math.round(share * (points.length - 1))));
+  };
+  const point = i => { if (i !== at) { at = i; draw(); } };
+  box.addEventListener('pointermove', e => point(nearest(e)));
+  box.addEventListener('pointerdown', e => point(nearest(e)));
+  box.addEventListener('pointerleave', () => point(-1));
+  box.addEventListener('blur', () => point(-1));
+  box.addEventListener('keydown', e => {
+    const move = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!move) return;
+    e.preventDefault();
+    point(Math.max(0, Math.min(points.length - 1, (at < 0 ? points.length - 1 : at + move))));
+  });
+  new ResizeObserver(draw).observe(box);
+  draw();
+});
 </script>
 {% endblock %}
