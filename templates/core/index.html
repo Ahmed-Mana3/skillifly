@@ -12,13 +12,13 @@
 {% block twitter_title %}Skillifly — Turn your edits into paid work{% endblock %}
 {% block twitter_description %}A cinematic portfolio for video editors: reels, long-form, client reviews and analytics in one link. Build it free.{% endblock %}
 
-{% block canonical %}<link rel="canonical" href="{{ MAIN_SITE_URL }}/" />
-  <link rel="alternate" hreflang="en" href="{{ MAIN_SITE_URL }}/" />
-  <link rel="alternate" hreflang="ar" href="{{ MAIN_SITE_URL }}/ar/" />
-  <link rel="alternate" hreflang="x-default" href="{{ MAIN_SITE_URL }}/" />{% endblock %}
-{% block og_url %}{{ MAIN_SITE_URL }}/{% endblock %}
-{% block og_image %}{{ MAIN_SITE_URL }}{% static 'img/landing/og-en.jpg' %}{% endblock %}
-{% block twitter_image %}{{ MAIN_SITE_URL }}{% static 'img/landing/og-en.jpg' %}{% endblock %}
+{% block canonical %}<link rel="canonical" href="{{ public_url }}/" />
+  <link rel="alternate" hreflang="en" href="{{ public_url }}/" />
+  <link rel="alternate" hreflang="ar" href="{{ public_url }}/ar/" />
+  <link rel="alternate" hreflang="x-default" href="{{ public_url }}/" />{% endblock %}
+{% block og_url %}{{ public_url }}/{% endblock %}
+{% block og_image %}{{ public_url }}{% static 'img/landing/og-en.jpg' %}{% endblock %}
+{% block twitter_image %}{{ public_url }}{% static 'img/landing/og-en.jpg' %}{% endblock %}
 
 {# This page brings its own fonts, reset, nav and footer (landing/_styles.html), so none of the base ones load. #}
 {% block base_fonts %}{% endblock %}

@@ -941,6 +941,8 @@ def _landing_context():
         ).order_by('order', '-created_at')[:6],
         'landing_themes': themes,
         'name_themes': landing.name_preview_themes(themes),
+        # Search and share tags need full addresses (MAIN_SITE_URL is blank on the main host).
+        'public_url': settings.SITE_BASE_URL,
     }
     context.update(_review_context(reviews))
     context.update(_showcase_context())  # the hero's live portfolios

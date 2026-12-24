@@ -1,7 +1,7 @@
 """Landing pages (EN + AR) and the "claim your link" hand-off to signup."""
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from core import landing
@@ -94,7 +94,15 @@ class LandingThemesTests(TestCase):
             self.assertNotContains(response, '<div class="lp-looks-stage">')
 
 
+@override_settings(SITE_BASE_URL='https://skillifly.test')
 class LandingHeadTests(TestCase):
+    def test_search_and_share_addresses_are_absolute(self):
+        for url, lang, path in (('index', 'en', '/'), ('arabic_landing', 'ar', '/ar/')):
+            response = self.client.get(reverse(url))
+            self.assertContains(response, f'<link rel="canonical" href="https://skillifly.test{path}" />')
+            self.assertContains(response, 'hreflang="ar" href="https://skillifly.test/ar/"')
+            self.assertContains(response, f'content="https://skillifly.test/static/img/landing/og-{lang}.jpg"', count=2)
+
     def test_search_and_share_tags(self):
         for url, lang in (('index', 'en'), ('arabic_landing', 'ar')):
             content = self.client.get(reverse(url)).content.decode()
