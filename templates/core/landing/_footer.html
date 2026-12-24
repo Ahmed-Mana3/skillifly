@@ -1,0 +1,35 @@
+{% load static %}{# Landing footer (EN + AR). #}
+<footer class="lf">
+  <div class="lf-in">
+    <div class="lf-brand">
+      <img src="{% static 'img/landing/logo.webp' %}" alt="Skillifly" width="69" height="38" loading="lazy">
+      <p>{% if is_arabic_page %}منصة معارض الأعمال المصممة لمحرري الفيديو.{% else %}The portfolio platform made for video editors.{% endif %}</p>
+    </div>
+    <div>
+      <h2>{% if is_arabic_page %}للمحررين{% else %}For editors{% endif %}</h2>
+      <ul>
+        <li><a href="#themes">{% if is_arabic_page %}التصاميم{% else %}Themes{% endif %}</a></li>
+        <li><a href="#features">{% if is_arabic_page %}المزايا{% else %}Features{% endif %}</a></li>
+        <li><a href="#pricing">{% if is_arabic_page %}الأسعار{% else %}Pricing{% endif %}</a></li>
+        <li><a href="{% if is_arabic_page %}{% url 'arabic_examples' %}{% else %}{% url 'examples' %}{% endif %}">{% if is_arabic_page %}نماذج حقيقية{% else %}Live examples{% endif %}</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>{% if is_arabic_page %}للعملاء والأكاديميات{% else %}For clients and academies{% endif %}</h2>
+      <ul>
+        <li><a href="{% if is_arabic_page %}{% url 'arabic_hire_editors' %}{% else %}{% url 'hire_editors' %}{% endif %}">{% if is_arabic_page %}وظّف محررًا{% else %}Hire an editor{% endif %}</a></li>
+        <li><a href="{% if is_arabic_page %}{% url 'arabic_school_admin_signup' %}{% else %}{% url 'school_admin_signup' %}{% endif %}">{% if is_arabic_page %}أنشئ صفحة مدرستك{% else %}Set up your school{% endif %}</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Skillifly</h2>
+      <ul>
+        <li><a href="https://blog.skillifly.cloud">{% if is_arabic_page %}المدونة{% else %}Blog{% endif %}</a></li>
+        <li><a href="{% url 'contact' %}">{% if is_arabic_page %}تواصل معنا{% else %}Contact{% endif %}</a></li>
+        <li><a href="{% url 'terms' %}">{% if is_arabic_page %}الشروط{% else %}Terms{% endif %}</a></li>
+        <li><a href="{% url 'privacy' %}">{% if is_arabic_page %}الخصوصية{% else %}Privacy{% endif %}</a></li>
+      </ul>
+    </div>
+    <p class="lf-end">© {% now 'Y' %} Skillifly. {% if is_arabic_page %}جميع الحقوق محفوظة.{% else %}All rights reserved.{% endif %}</p>
+  </div>
+</footer>

@@ -1,0 +1,39 @@
+{% load static %}{# Landing nav (EN + AR). Ids and .language-switcher/.lang-btn are what base.html's script drives. #}
+{% if is_arabic_page %}{% url 'arabic_landing' as home_url %}{% url 'arabic_examples' as examples_url %}{% url 'arabic_hire_editors' as hire_url %}{% url 'arabic_signin' as signin_url %}{% url 'arabic_signup' as signup_url %}
+{% else %}{% url 'index' as home_url %}{% url 'examples' as examples_url %}{% url 'hire_editors' as hire_url %}{% url 'signin' as signin_url %}{% url 'signup' as signup_url %}{% endif %}
+<nav class="ln" data-nav aria-label="{% if is_arabic_page %}التنقل الرئيسي{% else %}Main{% endif %}">
+  <div class="ln-in">
+    <a href="{{ home_url }}" class="ln-logo"><img src="{% static 'img/landing/logo.webp' %}" alt="Skillifly" width="73" height="40"></a>
+    <div class="ln-links">
+      <a href="#themes">{% if is_arabic_page %}التصاميم{% else %}Themes{% endif %}</a>
+      <a href="#features">{% if is_arabic_page %}المزايا{% else %}Features{% endif %}</a>
+      <a href="#pricing">{% if is_arabic_page %}الأسعار{% else %}Pricing{% endif %}</a>
+      <a href="{{ examples_url }}">{% if is_arabic_page %}نماذج حقيقية{% else %}Live examples{% endif %}</a>
+      <a href="{{ hire_url }}">{% if is_arabic_page %}وظّف محررًا{% else %}Hire an editor{% endif %}</a>
+    </div>
+    <div class="ln-end">
+      <div class="language-switcher" role="group" aria-label="Language selector">
+        <button type="button" class="lang-btn" data-lang="en" aria-label="English" aria-pressed="false">En</button>
+        <button type="button" class="lang-btn" data-lang="ar" aria-label="العربية" aria-pressed="false">Ar</button>
+      </div>
+      <a href="{{ signin_url }}" class="ln-signin">{% if is_arabic_page %}تسجيل الدخول{% else %}Sign in{% endif %}</a>
+      <a href="{{ signup_url }}" class="ln-cta" data-signup>{% if is_arabic_page %}ابدأ مجانًا{% else %}Start free{% endif %}</a>
+      <button type="button" id="mobile-menu-btn" class="ln-burger" aria-controls="mobile-menu" aria-expanded="false" aria-label="{% if is_arabic_page %}القائمة{% else %}Menu{% endif %}">
+        <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="mobile-menu" class="ln-menu hidden">
+    <a href="#themes">{% if is_arabic_page %}التصاميم{% else %}Themes{% endif %}</a>
+    <a href="#features">{% if is_arabic_page %}المزايا{% else %}Features{% endif %}</a>
+    <a href="#pricing">{% if is_arabic_page %}الأسعار{% else %}Pricing{% endif %}</a>
+    <a href="{{ examples_url }}">{% if is_arabic_page %}نماذج حقيقية{% else %}Live examples{% endif %}</a>
+    <a href="{{ hire_url }}">{% if is_arabic_page %}وظّف محررًا{% else %}Hire an editor{% endif %}</a>
+    <a href="{{ signin_url }}">{% if is_arabic_page %}تسجيل الدخول{% else %}Sign in{% endif %}</a>
+    <div class="language-switcher" role="group" aria-label="Language selector">
+      <button type="button" class="lang-btn" data-lang="en" aria-label="English" aria-pressed="false">English</button>
+      <button type="button" class="lang-btn" data-lang="ar" aria-label="العربية" aria-pressed="false">العربية</button>
+    </div>
+    <a href="{{ signup_url }}" class="ln-cta" data-signup>{% if is_arabic_page %}ابدأ مجانًا{% else %}Start free{% endif %}</a>
+  </div>
+</nav>

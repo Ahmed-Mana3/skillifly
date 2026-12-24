@@ -7,14 +7,26 @@
 
 {% block og_title %}Skillifly — حوّل مونتاجك إلى شغل مدفوع{% endblock %}
 {% block og_description %}معرض أعمال سينمائي لمحرري الفيديو: ريلز وفيديوهات طويلة وتقييمات عملاء وتحليلات في رابط واحد. ابدأ مجانًا.{% endblock %}
-{% block og_image %}{% static 'img/logo.png' %}{% endblock %}
 {% block twitter_title %}Skillifly — حوّل مونتاجك إلى شغل مدفوع{% endblock %}
 {% block twitter_description %}معرض أعمال سينمائي لمحرري الفيديو: ريلز وفيديوهات طويلة وتقييمات عملاء وتحليلات في رابط واحد. ابدأ مجانًا.{% endblock %}
-{% block twitter_image %}{% static 'img/logo.png' %}{% endblock %}
+
+{% block canonical %}<link rel="canonical" href="{{ MAIN_SITE_URL }}/ar/" />
+  <link rel="alternate" hreflang="en" href="{{ MAIN_SITE_URL }}/" />
+  <link rel="alternate" hreflang="ar" href="{{ MAIN_SITE_URL }}/ar/" />
+  <link rel="alternate" hreflang="x-default" href="{{ MAIN_SITE_URL }}/" />{% endblock %}
+{% block og_url %}{{ MAIN_SITE_URL }}/ar/{% endblock %}
+{% block og_image %}{{ MAIN_SITE_URL }}{% static 'img/landing/og-ar.jpg' %}{% endblock %}
+{% block twitter_image %}{{ MAIN_SITE_URL }}{% static 'img/landing/og-ar.jpg' %}{% endblock %}
+
+{# This page brings its own fonts, reset, nav and footer (landing/_styles.html), so none of the base ones load. #}
+{% block base_fonts %}{% endblock %}
+{% block tailwind %}{% endblock %}
+{% block ambient_orbs %}{% endblock %}
+{% block main_class %}lp-main{% endblock %}
+{% block navbar %}{% include "core/landing/_nav.html" %}{% endblock %}
+{% block footer %}{% include "core/landing/_footer.html" %}{% endblock %}
 
 {% block extra_head %}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 <script type="application/ld+json">
@@ -59,7 +71,7 @@
 </script>
 <div class="lp" dir="rtl">
 
-<!-- ═══ 1. HERO ═══════════════════════════════════════════ -->
+<!-- ═══ HERO ═════════════════════════════════════════════ -->
 <section class="lp-hero" data-hero>
   <div class="lp-wrap lp-hero-inner">
     <span class="lp-pill lp-reveal">
@@ -72,7 +84,7 @@
     </h1>
 
     <p class="lp-lead lp-reveal" data-delay="2">
-      منصة معارض الأعمال المصممة لمحرري الفيديو.<span class="lp-m-hide"> الريلز والأعمال الطويلة وتقييمات العملاء — في رابط واحد يجلب لك العملاء.</span>
+      منصة معارض الأعمال المصممة لمحرري الفيديو.<span class="lp-m-hide"> اكتب اسمك وشاهد معرضك يظهر أمامك.</span>
     </p>
 
     <div class="lp-reveal" data-delay="3" data-claim-wrap>
@@ -80,295 +92,134 @@
       <p class="lp-claim-note" data-claim-status aria-live="polite">البناء مجاني · بدون بطاقة ائتمان</p>
     </div>
 
-    <!-- Live portfolio stage -->
-    {{ theme_live_urls|json_script:"theme-live-urls" }}
-    <div class="lp-stage lp-reveal" data-delay="2" data-showcase>
-      <div class="showcase-frame">
-        <div class="showcase-bar" aria-hidden="true">
-          <span class="showcase-dot" style="background:#F87171"></span>
-          <span class="showcase-dot" style="background:#FBBF24"></span>
-          <span class="showcase-dot" style="background:#34D399"></span>
-          <span class="showcase-tab">
-            <span class="showcase-favicon"></span>
-            <span class="showcase-tab-title" data-showcase-tab-title>Skillifly</span>
-            <svg class="showcase-tab-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-          </span>
-          <span class="showcase-tab-new">+</span>
-        </div>
-        <div class="showcase-toolbar" aria-hidden="true">
-          <svg class="showcase-toolbar-btn showcase-nav-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-          <svg class="showcase-toolbar-btn showcase-nav-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-          <svg class="showcase-toolbar-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
-          <span class="showcase-url">
-            {% include "core/landing/_icon.html" with i="lock" cls="showcase-lock" %}
-            <span data-showcase-url>skillifly.cloud</span>
-          </span>
-        </div>
-        <div class="showcase-viewport" data-showcase-viewport>
-          <iframe id="hero-showcase-iframe" title="معرض أعمال حقيقي مبني باستخدام Skillifly" loading="lazy"
-                  tabindex="-1" data-src="{{ showcase_initial_src }}"
-                  data-zoom="{{ showcase_zoom }}" data-rotate="{% if showcase_auto_rotate %}1{% else %}0{% endif %}"></iframe>
-          <span class="showcase-hint" data-showcase-hint>مرّر داخل المعاينة للاستكشاف ↓</span>
-          <a class="showcase-open" data-showcase-open href="{{ showcase_initial_src }}" target="_blank" rel="noopener">
-            افتح المعرض المباشر {% include "core/landing/_icon.html" with i="out" %}
-          </a>
-        </div>
-      </div>
-      <div class="showcase-chips" role="tablist" aria-label="معاينة التصاميم">
-        {% for chip in showcase_chips %}
-        <button type="button" class="showcase-chip{% if chip.active %} is-active{% endif %}" role="tab"
-                aria-selected="{% if chip.active %}true{% else %}false{% endif %}"
-                data-theme-slug="{{ chip.slug }}" data-theme-label="{{ chip.label }}">{{ chip.label }}</button>
-        {% endfor %}
-      </div>    </div>
+    {% include "core/landing/_stage.html" %}
   </div>
 </section>
 
-<!-- ═══ 2. PROOF BAR ══════════════════════════════════════ -->
+<!-- ═══ PROOF BAR ════════════════════════════════════════ -->
 <section class="lp-proof" aria-label="Skillifly بالأرقام">
   <div class="lp-wrap lp-proof-grid">
     <div class="lp-proof-item"><div class="lp-proof-num" data-count="{{ portfolios_count }}">{{ portfolios_count }}</div><div class="lp-proof-label">معرض تم إنشاؤه</div></div>
-    <div class="lp-proof-item"><div class="lp-proof-num" data-count="{{ themes_count }}">{{ themes_count }}</div><div class="lp-proof-label">تصميمًا سينمائيًا</div></div>
-    <div class="lp-proof-item"><div class="lp-proof-num" data-count="{{ total_visits }}">{{ total_visits }}</div><div class="lp-proof-label">زيارة للمعارض</div></div>  </div>
-</section>
-
-<!-- ═══ 3. PROBLEM ════════════════════════════════════════ -->
-<section class="lp-section">
-  <div class="lp-wrap lp-problem-grid">
-    <div class="lp-problem-copy lp-reveal">
-      <span class="lp-eyebrow">المشكلة</span>
-      <h2 class="lp-h2">العملاء لا يفتحون مجلدات Drive.</h2>
-      <p class="lp-lead">تقضي أيامًا في إتقان كل لقطة — ثم ترسل كل شيء في رابط فوضوي. وهنا يخسر المحررون الجيدون عملاء ممتازين دون أن يشعروا.</p>
-      <ul class="lp-pains">
-        <li><span class="lp-x">{% include "core/landing/_icon.html" with i="x" %}</span><span><b>مجلد Google Drive</b><span class="lp-m-hide"> — بلا صور مصغّرة ولا قصة، وطلبات وصول لا يوافق عليها أحد.</span></span></li>
-        <li><span class="lp-x">{% include "core/landing/_icon.html" with i="x" %}</span><span><b>قناة YouTube</b><span class="lp-m-hide"> — أفضل أعمالك ضائعة بين فيديوهات شخصية واقتراحات لقنوات أخرى.</span></span></li>
-        <li><span class="lp-x">{% include "core/landing/_icon.html" with i="x" %}</span><span><b>سيرة ذاتية PDF</b><span class="lp-m-hide"> — لا تستطيع تشغيل لقطة واحدة مما تفعله فعلًا.</span></span></li>
-      </ul>
-    </div>
-    <div class="lp-versus lp-reveal" data-delay="1" aria-hidden="true">
-      <div class="lp-vcard lp-vcard--before">
-        <div class="lp-vlabel">ما يصل للعملاء اليوم</div>
-        <div class="lp-vurl">drive.google.com/drive/folders/1xA9fK2_final_FINAL_v3</div>
-        <div class="lp-files">
-          <span class="lp-file"><i></i>final_v2.mp4</span>
-          <span class="lp-file"><i></i>IMG_4432.MOV</span>
-          <span class="lp-file"><i></i>reel (1).mp4</span>
-          <span class="lp-file"><i></i>export_new.mov</span>
-          <span class="lp-file"><i></i>cv_2024.pdf</span>
-          <span class="lp-file"><i></i>untitled.mp4</span>
-        </div>
-      </div>
-      <span class="lp-vs-badge">VS</span>
-      <div class="lp-vcard lp-vcard--after">
-        <div class="lp-vlabel" style="color:var(--brand)">ما يصلهم مع Skillifly</div>
-        <div class="lp-vurl">{% include "core/landing/_icon.html" with i="lock" cls="showcase-lock" %}skillifly.cloud/<b>yourname</b></div>
-        <div class="lp-mini-port">
-          <span class="lp-g3"></span><span class="lp-g1"></span><span class="lp-g2"></span><span class="lp-g4"></span><span class="lp-g6"></span>
-        </div>
-      </div>
-    </div>
+    <div class="lp-proof-item"><div class="lp-proof-num" data-count="{{ landing_themes|length }}">{{ landing_themes|length }}</div><div class="lp-proof-label">تصميمًا سينمائيًا</div></div>
+    <div class="lp-proof-item"><div class="lp-proof-num" data-count="{{ total_visits }}">{{ total_visits }}</div><div class="lp-proof-label">زيارة للمعارض</div></div>
   </div>
 </section>
 
-<!-- ═══ 4. HOW IT WORKS (timeline) ════════════════════════ -->
-<section class="lp-section lp-section--night" id="how-it-works">
+<!-- ═══ BEFORE / AFTER ═══════════════════════════════════ -->
+<section class="lp-section">
+  <div class="lp-wrap">
+    <div class="lp-cmp-head lp-reveal">
+      <h2 class="lp-h2">العملاء لا يفتحون مجلدات Drive.</h2>
+      <p class="lp-lead">تقضي أيامًا في كل مونتاج، ثم ترسله في رابط فوضوي. اسحب الخط لترى العمل نفسه بالطريقتين.</p>
+    </div>
+    {% include "core/landing/_compare.html" %}
+  </div>
+</section>
+
+<!-- ═══ HOW IT WORKS ═════════════════════════════════════ -->
+<section class="lp-section lp-section--night" id="how-it-works" data-editor>
   <div class="lp-wrap">
     <div class="lp-head lp-reveal">
-      <span class="lp-eyebrow">كيف يعمل</span>
-      <h2 class="lp-h2">من التسجيل إلى معرض منشور <span class="lp-accent">في جلسة واحدة.</span></h2>
-      <p class="lp-lead">قائمة إطلاق تأخذك خطوة بخطوة عبر الأشياء الأربعة التي يبحث عنها العملاء أولًا. اجمع 100 نقطة XP وتصبح جاهزًا للمشاركة.</p>
+      <h2 class="lp-h2">من التسجيل إلى معرض مكتمل <span class="lp-accent">في جلسة واحدة.</span></h2>
+      <p class="lp-lead">قائمة خطوات تأخذك عبر الأشياء الأربعة التي يبحث عنها العملاء أولًا.</p>
     </div>
-
-    <div class="lp-tl-shell lp-reveal" data-delay="1">
-      <div class="lp-tl-top">
-        <span class="lp-tl-tc"><small>●</small><span data-timecode>00:00:00:00</span></span>
-        <span class="lp-tl-meta">launch_checklist.prproj · <span data-xp>0</span>/100 XP</span>
-      </div>
-      <div class="lp-tl" data-timeline>
-        <div class="lp-tl-ruler" aria-hidden="true"></div>
-        <div class="lp-track">
-          <div class="lp-track-name">V1</div>
-          <div class="lp-track-lane">
-            <div class="lp-clip" data-clip data-xp="25" style="--c:#7C3AED"><b class="lp-clip-n">01</b><span class="lp-clip-t">عنك</span><small><bdi dir="ltr">+25 XP</bdi></small></div>
-            <div class="lp-clip" data-clip data-xp="35" style="--c:#DB2777"><b class="lp-clip-n">02</b><span class="lp-clip-t">أول فيديو</span><small><bdi dir="ltr">+35 XP</bdi></small></div>
-            <div class="lp-clip" data-clip data-xp="15" style="--c:#D97706"><b class="lp-clip-n">03</b><span class="lp-clip-t">التصميم</span><small><bdi dir="ltr">+15 XP</bdi></small></div>
-            <div class="lp-clip" data-clip data-xp="25" style="--c:#0891B2"><b class="lp-clip-n">04</b><span class="lp-clip-t">المهارات</span><small><bdi dir="ltr">+25 XP</bdi></small></div>
-          </div>
-        </div>
-        <div class="lp-track lp-track--audio" aria-hidden="true">
-          <div class="lp-track-name">A1</div>
-          <div class="lp-track-lane" style="grid-template-columns:1fr"><div class="lp-wave"></div></div>
-        </div>
-        <div class="lp-playhead" data-playhead aria-hidden="true"></div>
-      </div>
-    </div>
-
-    <div class="lp-steps">
-      <div class="lp-step lp-reveal" data-step>
-        <span class="lp-step-n">01</span>
-        <h3>عرّف العملاء بنفسك</h3>
-        <p>اسمك ومسمّاك المهني ونبذة قصيرة. لا تجد الكلمات المناسبة؟ اكتبها بالذكاء الاصطناعي بنقرة واحدة.</p>
-        <span class="lp-xp">+25 XP</span>
-      </div>
-      <div class="lp-step lp-reveal" data-delay="1" data-step>
-        <span class="lp-step-n">02</span>
-        <h3>أضف أول فيديو</h3>
-        <p>الصق رابط YouTube أو Vimeo، أو ارفع الملف مباشرة من جهازك.</p>
-        <span class="lp-xp">+35 XP</span>
-      </div>
-      <div class="lp-step lp-reveal" data-delay="2" data-step>
-        <span class="lp-step-n">03</span>
-        <h3>اختر تصميمك</h3>
-        <p>اختر تصميمًا وعاينه على أعمالك قبل أن تعتمده.</p>
-        <span class="lp-xp">+15 XP</span>
-      </div>
-      <div class="lp-step lp-reveal" data-delay="3" data-step>
-        <span class="lp-step-n">04</span>
-        <h3>أضف مهاراتك</h3>
-        <p>Premiere و After Effects و DaVinci والتلوين وتصميم الصوت — أظهر ما تتقنه.</p>
-        <span class="lp-xp">+25 XP</span>
-      </div>
-    </div>
-
+    {% include "core/landing/_suite.html" %}
     <div class="lp-tl-cta">
-      <a href="{% url 'arabic_signup' %}" class="lp-btn lp-btn--light">ابدأ قائمتي {% include "core/landing/_icon.html" with i="arrow" %}</a>
+      <a href="{{ signup_url }}" class="lp-btn lp-btn--light" data-signup>ابدأ معرضي {% include "core/landing/_icon.html" with i="arrow" %}</a>
       <p>ابنِ مجانًا، وانشر حين تكون جاهزًا.</p>
     </div>
   </div>
 </section>
 
-<!-- ═══ 5. FEATURE SPOTLIGHTS ═════════════════════════════ -->
-<section class="lp-section" id="features">
+<!-- ═══ THEMES ═══════════════════════════════════════════ -->
+{% if landing_themes %}
+<section class="lp-section" id="themes">
   <div class="lp-wrap">
-    <div class="lp-head lp-reveal">
-      <span class="lp-eyebrow">المزايا</span>
+    {% with n=landing_themes|length|stringformat:"d" %}{% with looks_title=n|add:" تصميمًا مخصصًا للفيديو." looks_lead="غيّر شكل معرضك بالكامل بنقرة واحدة، وتنتقل معك مشاريعك ونصوصك ومهاراتك." looks_open="افتح التصميم مباشرة" %}{% include "core/landing/_looks.html" %}{% endwith %}{% endwith %}
+  </div>
+</section>
+{% endif %}
+
+<!-- ═══ FEATURES ═════════════════════════════════════════ -->
+<section class="lp-section lp-features" id="features">
+  <div class="lp-wrap">
+    <div class="lp-feat-head lp-reveal">
       <h2 class="lp-h2">مصمَّم حول طريقة عمل المحررين <span class="lp-accent">فعلًا.</span></h2>
-      <p class="lp-lead">ليس منشئ مواقع عامًا أُضيف إليه مربع فيديو، بل منصة كل تفصيلة فيها مصممة لتعرض الفيديو كما يستحق.</p>
+      <p class="lp-lead">كل جزء في Skillifly موجود ليعرض الفيديو كما يستحق، لا ليملأ قالبًا.</p>
+    </div>
+    <div class="lp-fgrid">
+      <article class="lp-f lp-f--full lp-reveal">
+        <div class="lp-f-copy">
+          <h3>الريلز والأعمال الطويلة، كلٌّ يُعرض كما تم مونتاجه.</h3>
+          <p>الريلز لها صفحة 9:16 قابلة للتمرير، والمشاريع الطويلة لها صفحة ورابط خاص. ونظّمها في تصنيفاتك حتى لا يمر عميل الأفراح على مونتاج الألعاب.</p>
+          <a href="{% url 'arabic_examples' %}" class="lp-link">شاهده في معارض حقيقية {% include "core/landing/_icon.html" with i="arrow" %}</a>
+        </div>
+        <div aria-hidden="true">
+          <div class="lp-cuts">
+            <div class="lp-cut lp-cut--long"><img src="{% static 'img/landing/still-8.webp' %}" alt="" width="800" height="450" loading="lazy"><span class="lp-play">{% include "core/landing/_icon.html" with i="play" %}</span><span class="lp-cut-cap"><b dir="auto">فيلم مدينة</b>04:12</span></div>
+            <div class="lp-cut lp-cut--reel"><img src="{% static 'img/landing/reel-3.webp' %}" alt="" width="400" height="711" loading="lazy"><span class="lp-play">{% include "core/landing/_icon.html" with i="play" %}</span><span class="lp-cut-cap"><b dir="auto">ريل سفر</b>0:42</span></div>
+          </div>
+          <div class="lp-cats"><span class="on">إعلانات</span><span>أغانٍ مصورة</span><span>أفراح</span><span>وثائقي</span></div>
+        </div>
+      </article>
+
+      <article class="lp-f lp-f--a lp-reveal">
+        <div class="lp-f-copy">
+          <h3>اعرف أي فيديو لفت انتباههم. <span class="lp-tag">Pro</span></h3>
+          <p>شاهد من زارك وكيف وجدك وأي الفيديوهات فتح ومن ضغط للتواصل معك، وتابعه وهو ما زال مهتمًا.</p>
+        </div>
+        <div class="lp-ins" aria-hidden="true">
+          <div class="lp-ins-kpis">
+            <div><small>الزيارات</small><b>312</b></div>
+            <div><small>فتحوا فيديو</small><b>187</b></div>
+            <div><small>ضغطوا للتواصل معك</small><b>24</b></div>
+          </div>
+          <svg viewBox="0 0 600 110" preserveAspectRatio="none">
+            <path d="M0 84L60 74L120 80L180 58L240 64L300 46L360 52L420 30L480 38L540 18L600 10V110H0Z" fill="#7C3AED" opacity=".09"/>
+            <path class="lp-ins-line" pathLength="1" d="M0 84L60 74L120 80L180 58L240 64L300 46L360 52L420 30L480 38L540 18L600 10"/>
+          </svg>
+          <div class="lp-ins-src"><span>Instagram <b>46%</b></span><span>WhatsApp <b>27%</b></span><span>LinkedIn <b>15%</b></span></div>
+        </div>
+      </article>
+
+      <article class="lp-f lp-f--b lp-reveal" data-delay="1">
+        <div class="lp-f-copy">
+          <h3>دع العملاء السعداء يجلبون لك العميل التالي.</h3>
+          <p>أرسل رابط التقييم بعد كل تسليم. يأتي التقييم من حساب عميل حقيقي ويظهر على معرضك.</p>
+        </div>
+        <div class="lp-rev" aria-hidden="true">
+          <div class="lp-rev-card">
+            <span class="lp-verified">{% include "core/landing/_icon.html" with i="check" %}حساب عميل</span>
+            <p>«سريع ودقيق، وفهم أسلوبنا من أول نسخة.»</p>
+            <small>مثال على تقييم</small>
+          </div>
+          <div class="lp-linkbox"><code>skillifly.cloud/review/<span data-you-handle style="all:unset">yourname</span></code><span>نسخ الرابط</span></div>
+        </div>
+      </article>
     </div>
 
-    <!-- Spotlight: showcase -->
-    <div class="lp-spot">
-      <div class="lp-spot-copy lp-reveal">
-        <span class="lp-eyebrow">العرض</span>
-        <h2 class="lp-h2">الريلز والأعمال الطويلة، كلٌّ يُعرض كما تم مونتاجه.</h2>
-        <p class="lp-lead">الريلز العمودية تحصل على صفحة 9:16 قابلة للتمرير، والمشاريع الطويلة تحصل على صفحة ورابط خاص. ونظّم كل شيء في تصنيفات حتى لا يمر عميل الأفراح على مونتاج الألعاب.</p>
-        <ul class="lp-bullets">
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>صفحات مخصصة للريلز والفيديوهات الطويلة</b>، وصفحة قابلة للمشاركة لكل مشروع</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>تصنيفاتك الخاصة</b> — إعلانات، أغانٍ مصورة، أفراح، أيًّا كان ما تعمل عليه</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>روابط أو رفع مباشر</b> — YouTube أو Vimeo أو ملفاتك أنت</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>اسحب لإعادة الترتيب</b> ليبدأ أقوى أعمالك أولًا</span></li>
-        </ul>
-        <a href="{% url 'arabic_examples' %}" class="lp-link">شاهده في معارض حقيقية {% include "core/landing/_icon.html" with i="arrow" %}</a>
-      </div>
-      <div class="lp-visual lp-reveal" data-delay="1" aria-hidden="true">
-        <div class="lp-v-reels">
-          <div class="lp-longcard">
-            <div class="lp-thumb lp-g5"><span class="lp-play">{% include "core/landing/_icon.html" with i="play" %}</span><span class="lp-dur">04:12</span></div>
-            <h4>فيلم لعلامة تجارية — «Night Run»</h4>
-            <p>فيديو طويل · تلوين وتصميم صوت</p>
-            <div class="lp-cats"><span class="on">إعلانات</span><span>أغانٍ مصورة</span><span>أفراح</span><span>وثائقي</span></div>
-          </div>
-          <div class="lp-phone">
-            <div class="lp-thumb lp-thumb--reel lp-g3">
-              <span class="lp-play">{% include "core/landing/_icon.html" with i="play" %}</span>
-              <div class="lp-reel-ui"><b>@yourname</b>إعلان جيم · 0:42</div>
-            </div>
-          </div>
-        </div>
-        <div class="lp-uploadbar">
-          <span class="lp-uploadbar-ic">{% include "core/landing/_icon.html" with i="upload" %}</span>
-          <div class="lp-uploadbar-body"><b>wedding_highlights_4k.mp4</b><div class="lp-progress"><i></i></div></div>
-          <span class="lp-uploadbar-pct">72%</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Spotlight: analytics -->
-    <div class="lp-spot lp-spot--flip">
-      <div class="lp-spot-copy lp-reveal">
-        <span class="lp-eyebrow">التحليلات <span class="lp-tag lp-tag--pro">Pro</span></span>
-        <h2 class="lp-h2">اعرف من شاهد — وما الذي جعله يبقى.</h2>
-        <p class="lp-lead">شاهد زوارك ومن أين أتوا وكيف وجدوك وأي الفيديوهات نقروا عليها. تابع العميل وهو ما زال مهتمًا، وقدّم ما ينجح أولًا.</p>
-        <ul class="lp-bullets">
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>الزوار ومدة البقاء على الصفحة</b> خلال آخر 30 يومًا</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>الدول والمدن ومصادر الزيارات</b> — Instagram و LinkedIn و WhatsApp وغيرها</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>النقرات على كل فيديو</b> لتعرف أي عمل يُقنع العملاء</span></li>
-        </ul>
-      </div>
-      <div class="lp-visual lp-reveal" data-delay="1" aria-hidden="true">
-        <div class="lp-dash">
-          <div class="lp-dash-head"><b>تحليلات المعرض</b><span>آخر 30 يومًا</span></div>
-          <div class="lp-kpis">
-            <div class="lp-kpi"><small>الزوار</small><b>1,284</b><em>▲ 38%</em></div>
-            <div class="lp-kpi"><small>متوسط المدة</small><b>2:47</b><em>▲ 12%</em></div>
-            <div class="lp-kpi"><small>نقرات الفيديو</small><b>562</b><em>▲ 21%</em></div>
-          </div>
-          <div class="lp-bars">
-            <i style="height:30%"></i><i style="height:42%"></i><i style="height:36%"></i><i style="height:55%"></i><i style="height:48%"></i><i style="height:62%"></i><i style="height:58%"></i><i style="height:70%"></i><i style="height:66%"></i><i style="height:82%"></i><i style="height:76%"></i><i style="height:94%"></i>
-          </div>
-          <div class="lp-dash-rows">
-            <div class="lp-dash-row"><span>Instagram</span><span>46%</span><span class="lp-meter"><i style="width:46%"></i></span></div>
-            <div class="lp-dash-row"><span>WhatsApp</span><span>27%</span><span class="lp-meter"><i style="width:27%"></i></span></div>
-            <div class="lp-dash-row"><span>LinkedIn</span><span>15%</span><span class="lp-meter"><i style="width:15%"></i></span></div>
-          </div>
-        </div>
-        <div class="lp-float lp-dash-float">
-          <span class="lp-float-icon" style="background:#F5F3FF;color:#7C3AED">{% include "core/landing/_icon.html" with i="eye" %}</span>
-          <div><strong>زائر من دبي</strong><small>شاهد «Night Run» مرتين</small></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Spotlight: reviews + hiring -->
-    <div class="lp-spot">
-      <div class="lp-spot-copy lp-reveal">
-        <span class="lp-eyebrow">اكسب العملاء</span>
-        <h2 class="lp-h2">دع العملاء السعداء يُقنعون العميل التالي نيابةً عنك.</h2>
-        <p class="lp-lead">أرسل رابط التقييم بعد كل تسليم. يقيّمك العملاء ويكتبون رأيهم من حساباتهم كعملاء، فيظهر على معرضك دليلًا على أنك تُسلّم ما تعد به.</p>
-        <ul class="lp-bullets">
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>رابط تقييم شخصي</b> جاهز للإرسال على WhatsApp أو البريد</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>تقييمات من حسابات عملاء حقيقية</b>، لذا لها وزن حقيقي</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>اظهر في دليل Skillifly</b> حيث يتصفح العملاء المحررين حسب أعمالهم</span></li>
-        </ul>
-        <a href="{% url 'arabic_hire_editors' %}" class="lp-link">شاهد دليل التوظيف {% include "core/landing/_icon.html" with i="arrow" %}</a>
-      </div>
-      <div class="lp-visual lp-reveal" data-delay="1" aria-hidden="true">
-        <div class="lp-review-card">
-          <div class="lp-review-top">
-            <span class="lp-ava" style="background:#DB2777">س</span>
-            <div><b>سارة م.</b><small>مديرة تسويق · علامة رياضية</small></div>
-            <span class="lp-verified">{% include "core/landing/_icon.html" with i="check" %}عميل</span>
-          </div>
-          <div style="margin-top:10px">{% include "core/landing/_icon.html" with i="stars" %}</div>
-          <p>«تسليم سريع ودقة عالية، وأسلوبنا وصل من أول نسخة. تضاعفت مشاهدات الريلز وحجزنا الحملة القادمة بالفعل.»</p>
-        </div>
-        <div class="lp-linkbox">
-          <code>skillifly.cloud/review/yourname</code>
-          <span>نسخ الرابط</span>
-        </div>
-        <div class="lp-hirecard">
-          <span class="lp-ava" style="background:#0891B2">{% include "core/landing/_icon.html" with i="search" cls="w-4 h-4" %}</span>
-          <div><b>عميل يتصفح المحررين</b><small>التصفية: إعلانات · 4.9★ فأعلى</small></div>
-          <span class="lp-btn lp-btn--primary">وظّف</span>
-        </div>
-      </div>
-    </div>
+    <ul class="lp-more">
+      <li class="lp-reveal"><h3>نطاقك الخاص <span class="lp-tag">Pro</span></h3><p>اربط <bdi dir="ltr"><span data-you-domain>yourname</span>.com</bdi> مع شهادة SSL.</p></li>
+      <li class="lp-reveal" data-delay="1"><h3>اظهر على Google <span class="lp-tag">Pro</span></h3><p>حدّد عنوان صفحتك ووصفها في نتائج البحث.</p></li>
+      <li class="lp-reveal" data-delay="2"><h3>اجعله يشبهك</h3><p>أعد تسمية الأقسام، ورتّب أعمالك، واختر لون الخلفية.</p></li>
+      <li class="lp-reveal" data-delay="3"><h3>العربية و English</h3><p>استخدم Skillifly بالكامل بأي من اللغتين، من اليمين لليسار أو العكس.</p></li>
+    </ul>
   </div>
 </section>
 
-<!-- ═══ 6. SKILLIFLY AI ═══════════════════════════════════ -->
+<!-- ═══ SKILLIFLY AI ═══════════════════════════════════ -->
 <section class="lp-section lp-section--night lp-ai" id="ai">
   <div class="lp-wrap lp-ai-grid">
     <div class="lp-reveal">
       <span class="lp-eyebrow">{% include "core/landing/_icon.html" with i="sparkle" cls="w-4 h-4" %} Skillifly AI</span>
       <h2 class="lp-h2">عدّل معرضك <span class="lp-accent">بمجرد أن تطلب.</span></h2>
-      <p class="lp-lead">اطلب من Skillifly AI ما تريده بالعربية أو الإنجليزية. يعيد كتابة نبذتك، ويرتّب مشاريعك، ويحدّث الأقسام نيابةً عنك — وكل تغيير يمكن التراجع عنه بنقرة.</p>
+      <p class="lp-lead">اطلب من Skillifly AI ما تريده بالعربية أو الإنجليزية. يعيد كتابة نبذتك، ويرتّب مشاريعك، ويحدّث الأقسام نيابةً عنك، وكل تغيير يمكن التراجع عنه بنقرة.</p>
       <ul class="lp-bullets">
-        <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>مبني على أعمالك الحقيقية</b> — نصوص مكتوبة من مشاريعك، لا كلام عام</span></li>
+        <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>مبني على أعمالك الحقيقية</b>: نصوص مكتوبة من مشاريعك، لا كلام عام</span></li>
         <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>ينفّذ التعديل بنفسه</b> مع نسخة احتياطية يمكنك التراجع إليها</span></li>
         <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>كتابة النبذة بالذكاء الاصطناعي للجميع</b>، والمساعد الكامل مع Pro</span></li>
       </ul>
-      <a href="{% url 'arabic_signup' %}" class="lp-btn lp-btn--light">جرّبه على معرضك {% include "core/landing/_icon.html" with i="arrow" %}</a>
+      <a href="{% url 'arabic_signup' %}" data-signup class="lp-btn lp-btn--light">جرّبه على معرضك {% include "core/landing/_icon.html" with i="arrow" %}</a>
     </div>
     <div class="lp-chat lp-reveal" data-delay="1" data-chat aria-hidden="true">
       <div class="lp-chat-head">
@@ -378,7 +229,7 @@
       <div class="lp-chat-body">
         <div class="lp-msg lp-msg--me" data-chat-step>أعد كتابة نبذتي لتبدو أكثر احترافية، واذكر أنني أعمل على إعلانات للعلامات الرياضية.</div>
         <div class="lp-msg lp-msg--ai" data-chat-step data-chat-ai>
-          تم. نبذتك الجديدة: «محرر فيديو يصنع إعلانات مليئة بالطاقة للعلامات الرياضية وعلامات أسلوب الحياة — تسليم سريع وإيقاع حاد وصوت مؤثر.»
+          تم. نبذتك الجديدة: «محرر فيديو يصنع إعلانات مليئة بالطاقة للعلامات الرياضية وعلامات أسلوب الحياة. تسليم سريع وإيقاع حاد وصوت مؤثر.»
           <div class="lp-msg-action">{% include "core/landing/_icon.html" with i="check" %}تم تحديث النبذة<u>تراجع</u></div>
         </div>
         <div class="lp-msg lp-msg--me" data-chat-step>انقل «Night Run» إلى أول مشاريعي.</div>
@@ -393,96 +244,29 @@
   </div>
 </section>
 
-<!-- ═══ 7. MADE WITH SKILLIFLY ════════════════════════════ -->
+<!-- ═══ MADE WITH SKILLIFLY ══════════════════════════════ -->
 {% if showcases %}
 <section class="lp-section">
   <div class="lp-wrap">
-    <div class="lp-head lp-reveal">
-      <span class="lp-eyebrow">صُنع باستخدام Skillifly</span>
-      <h2 class="lp-h2">محررون حقيقيون. معارض حقيقية. <span class="lp-accent">تعمل الآن.</span></h2>
-      <p class="lp-lead">افتح أيًّا منها وتخيّل أعمالك فيه.</p>
-    </div>
-    <div class="lp-cases">
-      {% for showcase in showcases %}
-      <a href="{% url 'preview' showcase.profile.user.username %}" target="_blank" rel="noopener" class="lp-case lp-reveal">
-        <div class="lp-case-img">
-          {% if showcase.preview_image %}
-            <img src="{% url 'image_thumb' showcase.preview_image.name 800 %}" alt="معرض {{ showcase.profile.user.username }}" loading="lazy">
-          {% elif showcase.profile.picture %}
-            <img src="{% url 'image_thumb' showcase.profile.picture.name 800 %}" alt="معرض {{ showcase.profile.user.username }}" loading="lazy">
-          {% else %}
-            <div class="lp-case-initial lp-g{% cycle '3' '1' '2' '6' '4' '5' %}">{{ showcase.profile.user.username|first|upper }}</div>
-          {% endif %}
-          <span class="lp-live"><span class="lp-rec"></span>مباشر</span>
-        </div>
-        <div class="lp-case-body">
-          <div class="lp-case-row">
-            <h3>{% if showcase.title %}{{ showcase.title }}{% else %}{{ showcase.profile.user.username|title }}{% endif %}</h3>
-            {% if showcase.profile.theme %}<span class="lp-case-theme">{{ showcase.profile.theme.name }}</span>{% endif %}
-          </div>
-          <p>{{ showcase.description|default:showcase.profile.bio|default:"معرض أعمال احترافي مبني باستخدام Skillifly." }}</p>
-        </div>
-      </a>
-      {% endfor %}
-    </div>
-    <div class="lp-center">
+    <div class="lp-cast-head lp-reveal">
+      <h2 class="lp-h2">محررون حقيقيون، ومعارضهم منشورة الآن.</h2>
       <a href="{% url 'arabic_examples' %}" class="lp-btn lp-btn--ghost">استكشف كل المعارض {% include "core/landing/_icon.html" with i="arrow" %}</a>
     </div>
+    {% include "core/landing/_cast.html" %}
   </div>
 </section>
 {% endif %}
 
-<!-- ═══ 8. TESTIMONIALS ═══════════════════════════════════ -->
-{% include "core/landing/_reviews.html" with t_eyebrow="يحبه المبدعون" t_title="لا تكتفِ بكلامنا." t_rating_pre="متوسط التقييم من" t_rating_post="تقييمات" t_verified="مستخدم موثّق" t_strip="المزيد من تقييمات المحررين" %}
+<!-- ═══ TESTIMONIALS ═══════════════════════════════════ -->
+{% include "core/landing/_reviews.html" with t_title="لا تكتفِ بكلامنا." t_rating_pre="متوسط التقييم من" t_rating_post="تقييمات" t_verified="مستخدم موثّق" t_strip="المزيد من تقييمات المحررين" %}
 
-<!-- ═══ 9. EVERYTHING ELSE (bento) ═════════════════════════ -->
-<section class="lp-section">
-  <div class="lp-wrap">
-    <div class="lp-head lp-reveal">
-      <span class="lp-eyebrow">وكل ما تحتاجه أيضًا</span>
-      <h2 class="lp-h2">كل تفصيلة يحتاجها معرض احترافي.</h2>
-    </div>
-    <div class="lp-bento">
-      <div class="lp-tile lp-tile--wide lp-tile--dark lp-reveal">
-        <span class="lp-tile-ic">{% include "core/landing/_icon.html" with i="palette" %}</span>
-        <h3>{{ themes_count }} تصميمًا سينمائيًا</h3>
-        <p>غيّر شكل معرضك بالكامل بنقرة — دون إعادة بناء. وكل تصميم يبدو مثاليًا على الهاتف الذي يفتح منه عميلك.</p>
-        <div class="lp-tile-chips">{% for chip in showcase_chips %}<span>{{ chip.label }}</span>{% endfor %}<span>والمزيد</span></div>
-      </div>
-      <div class="lp-tile lp-tile--wide lp-reveal" data-delay="1">
-        <span class="lp-tag lp-tag--pro">Pro</span>
-        <span class="lp-tile-ic">{% include "core/landing/_icon.html" with i="globe" %}</span>
-        <h3>نطاقك الخاص</h3>
-        <p>اربط yourname.com مع شهادة SSL، فيرى العملاء علامتك التجارية أولًا.</p>
-        <div class="lp-domain">{% include "core/landing/_icon.html" with i="lock" %}https://yourname.com</div>
-      </div>
-      <div class="lp-tile lp-reveal">
-        <span class="lp-tile-ic">{% include "core/landing/_icon.html" with i="sliders" %}</span>
-        <h3>اجعله يشبهك</h3>
-        <p>أعد تسمية الأقسام، ورتّب المشاريع والخبرات، واختر لون الخلفية.</p>
-      </div>
-      <div class="lp-tile lp-reveal" data-delay="1">
-        <span class="lp-tag lp-tag--pro">Pro</span>
-        <span class="lp-tile-ic">{% include "core/landing/_icon.html" with i="search" %}</span>
-        <h3>اظهر على Google</h3>
-        <p>حدّد عنوان صفحتك ووصفها ليجدك العملاء المناسبون في البحث.</p>
-      </div>
-      <div class="lp-tile lp-tile--dark lp-reveal" data-delay="2">
-        <span class="lp-tile-ic">{% include "core/landing/_icon.html" with i="language" %}</span>
-        <h3>العربية و English</h3>
-        <p>استخدم Skillifly بالكامل بالعربية أو الإنجليزية، مع دعم مدمج للكتابة من اليمين لليسار.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ 10. VISION ════════════════════════════════════════ -->
+<!-- ═══ VISION ════════════════════════════════════════ -->
 <section class="lp-section lp-section--night lp-vision">
   <div class="lp-wrap">
     <span class="lp-eyebrow lp-reveal">رؤيتنا</span>
     <p class="lp-vision-quote lp-reveal" data-delay="1">
       الموهبة موجودة في كل مكان. <span class="lp-dim">لكن الظهور ليس كذلك.</span>
-      نبني المكان الذي يُحكم فيه على كل محرر — <em>من القاهرة إلى أي مكان</em> — بالشيء الوحيد الذي يهم: عمله.
+      نبني المكان الذي يُحكم فيه على كل محرر، <em>من القاهرة إلى أي مكان</em>، بالشيء الوحيد الذي يهم: عمله.
     </p>
     <div class="lp-vision-sides lp-reveal">
       <span class="lp-eyebrow">منصة واحدة، ثلاثة أطراف</span>
@@ -492,8 +276,8 @@
       <div class="lp-eco-card lp-eco-card--main lp-reveal">
         <span class="lp-eco-who">للمحررين</span>
         <h3>ابنِ معرضًا يجلب لك الشغل</h3>
-        <p>مساحة سينمائية للريلز والمشاريع الطويلة والتقييمات والتحليلات — في رابط واحد تفخر بإرساله.</p>
-        <a href="{% url 'arabic_signup' %}" class="lp-link">ابدأ مجانًا {% include "core/landing/_icon.html" with i="arrow" %}</a>
+        <p>مساحة سينمائية للريلز والمشاريع الطويلة والتقييمات والتحليلات، في رابط واحد تفخر بإرساله.</p>
+        <a href="{% url 'arabic_signup' %}" data-signup class="lp-link">ابدأ مجانًا {% include "core/landing/_icon.html" with i="arrow" %}</a>
       </div>
       <div class="lp-eco-card lp-reveal" data-delay="1">
         <span class="lp-eco-who">للعملاء</span>
@@ -511,11 +295,10 @@
   </div>
 </section>
 
-<!-- ═══ 11. PRICING ═══════════════════════════════════════ -->
+<!-- ═══ PRICING ═══════════════════════════════════════ -->
 <section class="lp-section lp-section--tint" id="pricing">
   <div class="lp-wrap">
     <div class="lp-head lp-reveal">
-      <span class="lp-eyebrow">الأسعار</span>
       <h2 class="lp-h2">ابدأ مجانًا. <span class="lp-accent">وانشر حين تكون جاهزًا.</span></h2>
       <p class="lp-lead">ابنِ معرضك بالكامل مجانًا، وقم بالترقية حين تريد أن يراه العالم.</p>
     </div>
@@ -548,8 +331,8 @@
           <li class="off">{% include "core/landing/_icon.html" with i="x" %}<span>التحليلات والنطاق الخاص و SEO</span></li>
           <li class="off">{% include "core/landing/_icon.html" with i="x" %}<span>مساعد Skillifly AI</span></li>
         </ul>
-        <a href="{% url 'arabic_signup' %}" id="pricing-cta-free" class="lp-btn lp-btn--ghost lp-btn--block">ابدأ البناء مجانًا</a>
-        <p class="lp-plan-foot">رقِّ في أي وقت — دون إعادة بناء.</p>
+        <a href="{% url 'arabic_signup' %}" data-signup id="pricing-cta-free" class="lp-btn lp-btn--ghost lp-btn--block">ابدأ البناء مجانًا</a>
+        <p class="lp-plan-foot">رقِّ في أي وقت دون إعادة بناء.</p>
       </div>
 
       <div class="lp-plan lp-plan--pro lp-reveal" data-delay="1" id="pricing-pro">
@@ -586,11 +369,10 @@
   </div>
 </section>
 
-<!-- ═══ 12. FAQ ═══════════════════════════════════════════ -->
+<!-- ═══ FAQ ═══════════════════════════════════════════ -->
 <section class="lp-section">
   <div class="lp-wrap lp-faq-grid">
     <div class="lp-faq-side lp-reveal">
-      <span class="lp-eyebrow">الأسئلة الشائعة</span>
       <h2 class="lp-h2">أسئلتك، وإجاباتها.</h2>
       <p class="lp-lead">كل ما تحتاج معرفته قبل أن تحجز رابطك.</p>
       <div class="lp-faq-help">
@@ -618,7 +400,7 @@
       </details>
       <details>
         <summary>هل يدعم اللغة العربية؟<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>
-        <div>نعم. Skillifly ثنائي اللغة بالكامل — يمكنك استخدام المنصة كلها بالعربية أو الإنجليزية مع دعم مدمج للكتابة من اليمين لليسار.</div>
+        <div>نعم. Skillifly ثنائي اللغة بالكامل، ويمكنك استخدام المنصة كلها بالعربية أو الإنجليزية مع دعم مدمج للكتابة من اليمين لليسار.</div>
       </details>
       <details>
         <summary>كيف أدفع؟<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>
@@ -636,13 +418,13 @@
   </div>
 </section>
 
-<!-- ═══ 13. FINAL CTA ═════════════════════════════════════ -->
+<!-- ═══ FINAL CTA ═════════════════════════════════════ -->
 <section class="lp-final" data-final-cta>
   <div class="lp-wrap">
     <div class="lp-final-card lp-reveal">
       <span class="lp-eyebrow" style="color:#B79CFF">عميلك القادم على بُعد رابط واحد</span>
       <h2 class="lp-h2">أفضل أعمالك تستحق <span class="lp-underline">أن تُرى.{% include "core/landing/_underline.html" %}</span></h2>
-      <p class="lp-lead">احجز رابطك الآن. إنه مجاني — والأسماء الجيدة تُحجز بسرعة.</p>
+      <p class="lp-lead">احجز رابطك الآن. إنه مجاني، والأسماء الجيدة تُحجز بسرعة.</p>
       <div data-claim-wrap>
         {% include "core/landing/_claim.html" with action=signup_url label="احجز رابطي" aria="اختر رابط معرضك" %}
         <p class="lp-claim-note" data-claim-status aria-live="polite">البناء مجاني · بدون بطاقة ائتمان · عربي و English</p>
@@ -653,8 +435,8 @@
 
 <!-- Sticky mobile CTA -->
 <div class="lp-sticky" data-sticky-cta>
-  <div><b>ابنِ معرضك</b><small>مجاني · بدون بطاقة</small></div>
-  <a href="{% url 'arabic_signup' %}" class="lp-btn lp-btn--primary">ابدأ مجانًا</a>
+  <div><b data-sticky-title>ابنِ معرضك</b><small>مجاني · بدون بطاقة</small></div>
+  <a href="{% url 'arabic_signup' %}" data-signup class="lp-btn lp-btn--primary">ابدأ مجانًا</a>
 </div>
 
 </div>

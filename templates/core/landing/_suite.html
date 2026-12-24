@@ -1,0 +1,60 @@
+{% load static %}{# How it works: an edit suite. The program monitor builds a portfolio as the playhead crosses the launch checklist's four steps. Drag the timeline or pick a step. #}
+<div class="lp-suite lp-reveal" data-delay="1">
+  <div class="lp-mon" aria-hidden="true">
+    <div class="lp-mon-bar"><span>skillifly.cloud/<span data-you-handle>yourname</span></span><span><span data-xp>0</span>/100 XP</span></div>
+    <div class="lp-scr at-0" data-screen>
+      <div class="lp-scr-who">
+        <b data-you-name>{% if is_arabic_page %}اسمك هنا{% else %}Your Name{% endif %}</b>
+        <span>{% if is_arabic_page %}محرر فيديو{% else %}Video editor{% endif %}</span>
+        <p>{% if is_arabic_page %}أصنع إعلانات وأفلام سفر بإيقاع سريع وصوت يلفت الانتباه.{% else %}I cut ads and travel films with sharp pacing and sound that hits.{% endif %}</p>
+      </div>
+      <div class="lp-scr-vids">
+        <figure><img src="{% static 'img/landing/still-2.webp' %}" alt="" loading="lazy" width="800" height="450"></figure>
+        <figure><img src="{% static 'img/landing/still-6.webp' %}" alt="" loading="lazy" width="800" height="450"></figure>
+        <figure><img src="{% static 'img/landing/still-5.webp' %}" alt="" loading="lazy" width="800" height="450"></figure>
+      </div>
+      <ul class="lp-scr-skills"><li>Premiere Pro</li><li>After Effects</li><li>DaVinci Resolve</li><li>{% if is_arabic_page %}تلوين{% else %}Color grading{% endif %}</li><li>{% if is_arabic_page %}تصميم صوت{% else %}Sound design{% endif %}</li></ul>
+    </div>
+  </div>
+  <div class="lp-steps">
+    <button type="button" class="lp-step is-active" data-step aria-pressed="true">
+      <span class="lp-step-n">01</span><span class="lp-step-t">{% if is_arabic_page %}عرّف العملاء بنفسك{% else %}Tell clients who you are{% endif %}</span><span class="lp-xp">+25 XP</span>
+      <span class="lp-step-d">{% if is_arabic_page %}اسمك ومسمّاك المهني ونبذة قصيرة. لا تجد الكلمات؟ يكتبها لك الذكاء الاصطناعي.{% else %}Your name, title and a short bio. Stuck on words? Let AI draft it.{% endif %}</span>
+    </button>
+    <button type="button" class="lp-step" data-step aria-pressed="false">
+      <span class="lp-step-n">02</span><span class="lp-step-t">{% if is_arabic_page %}أضف أول فيديو{% else %}Add your first video{% endif %}</span><span class="lp-xp">+35 XP</span>
+      <span class="lp-step-d">{% if is_arabic_page %}الصق رابط YouTube أو Vimeo، أو ارفع الملف من جهازك مع الباقة السنوية.{% else %}Paste a YouTube or Vimeo link, or upload the file on the annual plan.{% endif %}</span>
+    </button>
+    <button type="button" class="lp-step" data-step aria-pressed="false">
+      <span class="lp-step-n">03</span><span class="lp-step-t">{% if is_arabic_page %}اختر تصميمك{% else %}Pick your look{% endif %}</span><span class="lp-xp">+15 XP</span>
+      <span class="lp-step-d">{% if is_arabic_page %}عاين أي تصميم على أعمالك أنت قبل أن تعتمده.{% else %}Preview any theme on your own work before you commit.{% endif %}</span>
+    </button>
+    <button type="button" class="lp-step" data-step aria-pressed="false">
+      <span class="lp-step-n">04</span><span class="lp-step-t">{% if is_arabic_page %}أضف مهاراتك{% else %}List your skills{% endif %}</span><span class="lp-xp">+25 XP</span>
+      <span class="lp-step-d">{% if is_arabic_page %}البرامج والأساليب التي تتقنها، ليعرف العميل أنك المناسب.{% else %}The software and styles you know, so clients see you're the right fit.{% endif %}</span>
+    </button>
+  </div>
+</div>
+<div class="lp-tl-shell lp-reveal" data-delay="1" aria-hidden="true">
+  <div class="lp-tl-top">
+    <span class="lp-tl-tc"><small>●</small><span data-timecode>00:00:00:00</span></span>
+    <span class="lp-tl-meta">{% if is_arabic_page %}اسحب المؤشر{% else %}Drag to scrub{% endif %}</span>
+  </div>
+  <div class="lp-tl" data-timeline>
+    <div class="lp-tl-ruler"></div>
+    <div class="lp-track">
+      <div class="lp-track-name">V1</div>
+      <div class="lp-track-lane">
+        <div class="lp-clip" data-clip data-xp="25" style="--c:#7C3AED"><b class="lp-clip-n">01</b><span class="lp-clip-t">{% if is_arabic_page %}عنك{% else %}About you{% endif %}</span></div>
+        <div class="lp-clip" data-clip data-xp="35" style="--c:#DB2777"><b class="lp-clip-n">02</b><span class="lp-clip-t">{% if is_arabic_page %}أول فيديو{% else %}First video{% endif %}</span></div>
+        <div class="lp-clip" data-clip data-xp="15" style="--c:#B45309"><b class="lp-clip-n">03</b><span class="lp-clip-t">{% if is_arabic_page %}التصميم{% else %}Theme{% endif %}</span></div>
+        <div class="lp-clip" data-clip data-xp="25" style="--c:#0E7490"><b class="lp-clip-n">04</b><span class="lp-clip-t">{% if is_arabic_page %}المهارات{% else %}Skills{% endif %}</span></div>
+      </div>
+    </div>
+    <div class="lp-track lp-track--audio">
+      <div class="lp-track-name">A1</div>
+      <div class="lp-track-lane" style="grid-template-columns:1fr"><div class="lp-wave"></div></div>
+    </div>
+    <div class="lp-playhead" data-playhead></div>
+  </div>
+</div>

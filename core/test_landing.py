@@ -1,9 +1,11 @@
 """Landing pages (EN + AR) and the "claim your link" hand-off to signup."""
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles import finders
 from django.test import TestCase
 from django.urls import reverse
 
-from core.models import Review
+from core import landing
+from core.models import Category, Review, Theme
 
 
 class LandingPageTests(TestCase):
@@ -53,6 +55,58 @@ class LandingReviewsTests(TestCase):
         response = self.client.get(reverse('index'))
         self.assertIsNone(response.context['review_hero'])
         self.assertNotContains(response, 'class="lp-section lp-love"')
+
+    def test_no_reviews_means_none_are_made_up(self):
+        response = self.client.get(reverse('arabic_landing'))
+        self.assertIsNone(response.context['review_hero'])
+        self.assertNotContains(response, 'class="lp-section lp-love"')
+
+
+class LandingThemesTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        editors, _ = Category.objects.get_or_create(name='Video Editor')
+        student, _ = Category.objects.get_or_create(name='Student')
+        Theme.objects.all().delete()
+        for name, category in (('Kinetic', editors), ('Minimal Gallery', editors), ('Brand New', editors), ('Space', student)):
+            Theme.objects.create(name=name, category=category)
+
+    def test_every_listed_theme_has_its_pictures(self):
+        for slug in landing.THEME_SHOTS:
+            for path in (f'img/landing/themes/{slug}.webp', f'img/landing/themes/{slug}-m.webp'):
+                self.assertTrue(finders.find(path), path)
+        self.assertLessEqual(set(landing.NAME_PREVIEW_THEMES), landing.THEME_SHOTS)
+
+    def test_gallery_shows_only_video_themes_with_pictures(self):
+        for url in ('index', 'arabic_landing'):
+            response = self.client.get(reverse(url))
+            self.assertEqual([t['slug'] for t in response.context['landing_themes']], ['kinetic', 'minimal_gallery'])
+            # The hero's named preview keeps its own order, limited to themes that exist.
+            self.assertEqual([t['slug'] for t in response.context['name_themes']], ['minimal_gallery', 'kinetic'])
+            self.assertContains(response, 'data-you-theme="kinetic"')
+            self.assertContains(response, '<div class="lp-looks-stage">')
+
+    def test_page_still_renders_without_any_theme(self):
+        Theme.objects.all().delete()
+        for url in ('index', 'arabic_landing'):
+            response = self.client.get(reverse(url))
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, '<div class="lp-looks-stage">')
+
+
+class LandingHeadTests(TestCase):
+    def test_search_and_share_tags(self):
+        for url, lang in (('index', 'en'), ('arabic_landing', 'ar')):
+            content = self.client.get(reverse(url)).content.decode()
+            for tag in ('rel="canonical"', 'hreflang="en"', 'hreflang="ar"', 'hreflang="x-default"', f'img/landing/og-{lang}.jpg'):
+                self.assertIn(tag, content, f'{url}: {tag}')
+            self.assertEqual(content.count('rel="canonical"'), 1)
+            self.assertTrue(finders.find(f'img/landing/og-{lang}.jpg'))
+
+    def test_landing_skips_the_tailwind_runtime_but_other_pages_keep_it(self):
+        for url in ('index', 'arabic_landing'):
+            self.assertNotContains(self.client.get(reverse(url)), 'cdn.tailwindcss.com')
+        self.assertContains(self.client.get(reverse('contact')), 'cdn.tailwindcss.com')
 
 
 class ClaimedUsernamePrefillTests(TestCase):

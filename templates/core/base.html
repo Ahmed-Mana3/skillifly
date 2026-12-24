@@ -11,14 +11,14 @@
   <meta name="keywords" content="{% block meta_keywords %}portfolio, career, professional, builder, themes, resume, skillifly, video editor portfolio{% endblock %}" />
   
   <!-- Canonical -->
-  <link rel="canonical" href="{{ request.build_absolute_uri }}" />
+  {% block canonical %}<link rel="canonical" href="{{ request.build_absolute_uri }}" />{% endblock %}
 
   <!-- Open Graph -->
   <meta property="og:title" content="{% block og_title %}Skillifly — Build Your Professional Portfolio{% endblock %}" />
   <meta property="og:description" content="{% block og_description %}Showcase your career story with beautiful themes and a unique URL.{% endblock %}" />
   <meta property="og:image" content="{% block og_image %}{% static 'img/logo.png' %}{% endblock %}" />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="{{ request.build_absolute_uri }}" />
+  <meta property="og:url" content="{% block og_url %}{{ request.build_absolute_uri }}{% endblock %}" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
@@ -48,6 +48,7 @@
     }
   </script>
 
+  {% block base_fonts %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -58,7 +59,8 @@
       href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap"
       rel="stylesheet">
   </noscript>
-  <script src="https://cdn.tailwindcss.com"></script>
+  {% endblock %}
+  {% block tailwind %}<script src="https://cdn.tailwindcss.com"></script>{% endblock %}
   <style>
     :root {
       --brand-blue: #2563EB;
@@ -684,7 +686,7 @@
         <a href="{{ MAIN_SITE_URL }}{% url 'privacy' %}" class="text-xs text-slate-600 hover:text-black transition-colors font-bold">{% if is_arabic_page %}الخصوصية{% else %}Privacy{% endif %}</a>
         <a href="{{ MAIN_SITE_URL }}{% url 'contact' %}" class="text-xs text-slate-600 hover:text-black transition-colors font-bold">{% if is_arabic_page %}تواصل معنا{% else %}Contact{% endif %}</a>
       </div>
-      <p class="text-xs text-slate-400 mt-4 md:mt-0 font-medium {% if is_arabic_page %}text-center md:text-right{% endif %}">{% if is_arabic_page %}© {% now 'Y' %} Skillifly. جميع الحقوق محفوظة.{% else %}© 2025 Skillifly. All rights reserved.{% endif %}</p>
+      <p class="text-xs text-slate-400 mt-4 md:mt-0 font-medium {% if is_arabic_page %}text-center md:text-right{% endif %}">{% if is_arabic_page %}© {% now 'Y' %} Skillifly. جميع الحقوق محفوظة.{% else %}© {% now 'Y' %} Skillifly. All rights reserved.{% endif %}</p>
     </div>
   </footer>
   {% endblock %}

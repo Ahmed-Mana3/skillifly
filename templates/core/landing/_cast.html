@@ -1,0 +1,16 @@
+{# Real community portfolios (EN + AR): a face, a name, what they do and the theme they picked. #}
+<div class="lp-cast">
+  {% for showcase in showcases %}
+  {% with person=showcase.profile.user %}
+  <a href="{% url 'preview' person.username %}" target="_blank" rel="noopener" class="lp-case lp-reveal">
+    <div class="lp-case-img">
+      {% if showcase.preview_image %}<img src="{% url 'image_thumb' showcase.preview_image.name 480 %}" alt="" loading="lazy">
+      {% elif showcase.profile.picture %}<img src="{% url 'image_thumb' showcase.profile.picture.name 480 %}" alt="" loading="lazy">
+      {% else %}<div class="lp-case-initial lp-g{% cycle '3' '1' '2' %}">{{ person.username|first|upper }}</div>{% endif %}
+    </div>
+    <h3>{% firstof person.personal_info.full_name person.username %}</h3>
+    <p>{% firstof showcase.title showcase.profile.theme.name %}</p>
+  </a>
+  {% endwith %}
+  {% endfor %}
+</div>

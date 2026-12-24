@@ -1,0 +1,21 @@
+{% load static %}{# Before/after slider: the same work as a shared folder and as a portfolio. A range input drives --x, so it works with a mouse, touch and the keyboard. #}
+<div class="lp-cmp lp-reveal" data-compare>
+  <div class="lp-cmp-after"><img src="{% static 'img/landing/after.webp' %}" width="1500" height="844" loading="lazy" alt="{% if is_arabic_page %}معرض أعمال محرر فيديو مبني باستخدام Skillifly{% else %}A video editor's portfolio built with Skillifly{% endif %}"></div>
+  <div class="lp-cmp-before" aria-hidden="true">
+    <div class="lp-cmp-path"><span>Shared with me /</span> client work / <b>final_FINAL_v3</b></div>
+    <div class="lp-cmp-deny">{% if is_arabic_page %}تحتاج إلى إذن لعرض 3 ملفات. اطلب الوصول{% else %}You need permission to view 3 files. Request access{% endif %}</div>
+    <ul class="lp-cmp-files">
+      <li><i></i>roadtrip_edit_v2.mp4<span>1.2 GB</span><span>Mar 4</span></li>
+      <li><i></i>IMG_4432.MOV<span>840 MB</span><span>Mar 4</span></li>
+      <li><i></i>mountain (1) (1).mp4<span>2.1 GB</span><span>Feb 27</span></li>
+      <li><i></i>export_new_USE THIS.mov<span>3.4 GB</span><span>Feb 27</span></li>
+      <li><i></i>desert_final.prproj<span>18 MB</span><span>Feb 11</span></li>
+      <li><i></i>untitled.mp4<span>96 MB</span><span>Jan 30</span></li>
+      <li><i></i>cv_2024_updated.pdf<span>2 MB</span><span>Jan 9</span></li>
+    </ul>
+  </div>
+  <input type="range" min="4" max="96" value="50" step="0.5" aria-label="{% if is_arabic_page %}قارن بين مجلد الملفات والمعرض{% else %}Compare the folder with the portfolio{% endif %}">
+  <div class="lp-cmp-line" aria-hidden="true"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></i></div>
+  <span class="lp-cmp-tag lp-cmp-tag--a" aria-hidden="true">{% if is_arabic_page %}مجلد Drive{% else %}Drive folder{% endif %}</span>
+  <span class="lp-cmp-tag lp-cmp-tag--b" aria-hidden="true">Skillifly</span>
+</div>

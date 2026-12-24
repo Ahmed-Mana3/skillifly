@@ -912,16 +912,12 @@ def _review_context(reviews):
     """Split landing reviews into one hero quote and the rest, plus the rating summary.
 
     The hero is the first review (by admin order) short enough to read at
-    large size; the rest scroll underneath. ``reviews`` may hold Review
-    objects or the Arabic page's placeholder dicts.
+    large size; the rest scroll underneath.
     """
-    def field(review, name):
-        return review[name] if isinstance(review, dict) else getattr(review, name)
-
     if not reviews:
         return {'review_hero': None, 'review_rest': [], 'review_avg': None, 'review_count': 0}
-    hero = next((r for r in reviews if 60 <= len(field(r, 'content')) <= 320), reviews[0])
-    ratings = [field(r, 'rating') for r in reviews]
+    hero = next((r for r in reviews if 60 <= len(r.content) <= 320), reviews[0])
+    ratings = [r.rating for r in reviews]
     return {
         'review_hero': hero,
         'review_rest': [r for r in reviews if r is not hero],
@@ -930,83 +926,39 @@ def _review_context(reviews):
     }
 
 
+def _landing_context():
+    """Everything the English and Arabic landing pages show; only real numbers, people and reviews."""
+    from core import landing
+    reviews = _featured_reviews()
+    themes = landing.video_themes()
+    context = {
+        'portfolios_count': Profile.objects.count(),
+        'total_visits': Profile.objects.aggregate(Sum('visits'))['visits__sum'] or 0,
+        'reviews': reviews,
+        # Featured community portfolios (same source as the live examples page)
+        'showcases': Showcase.published().select_related(
+            'profile__user__personal_info', 'profile__theme'
+        ).order_by('order', '-created_at')[:6],
+        'landing_themes': themes,
+        'name_themes': landing.name_preview_themes(themes),
+    }
+    context.update(_review_context(reviews))
+    context.update(_showcase_context())  # the hero's live portfolios
+    return context
+
+
 def index(request):
     """Render the home/landing page — redirect authenticated users to dashboard"""
     if request.user.is_authenticated:
         return redirect('dashboard')
-    portfolios_count = Profile.objects.count()
-    themes_count = Theme.objects.count()
-    total_visits = Profile.objects.aggregate(Sum('visits'))['visits__sum'] or 0
-
-    reviews = _featured_reviews()
-
-    # Featured community portfolios (same source as the live examples page)
-    showcases = Showcase.published().select_related(
-        'profile__user', 'profile__theme'
-    ).order_by('order', '-created_at')[:6]
-
-    context = {
-        'portfolios_count': portfolios_count,
-        'themes_count': themes_count,
-        'total_visits': total_visits,
-        'reviews': reviews,
-        'showcases': showcases,
-    }
-    context.update(_review_context(reviews))
-
-    # Hero live-theme showcase (shared with the Arabic landing).
-    context.update(_showcase_context())
-    return render(request, 'core/index.html', context)
+    return render(request, 'core/index.html', _landing_context())
 
 
 def arabic_landing_view(request):
     """Render the Arabic landing page variant for the language toggle."""
     if request.user.is_authenticated:
         return redirect('arabic_dashboard')
-
-    portfolios_count = Profile.objects.count()
-    themes_count = Theme.objects.count()
-    total_visits = Profile.objects.aggregate(Sum('visits'))['visits__sum'] or 0
-    reviews = _featured_reviews()
-    if not reviews:
-        reviews = [
-            {
-                'user_name': 'أحمد كامل',
-                'user_title': 'محرر فيديو',
-                'content': 'ساعدني Skillifly على تحويل أعمالي ومهاراتي إلى ملف مهني واضح واحترافي يمكن مشاركته خلال ثوانٍ.',
-                'rating': 5,
-                'initials': 'أك',
-                'image_url': None,
-            },
-            {
-                'user_name': 'أحمد مدحت',
-                'user_title': 'مطور SaaS',
-                'content': 'التجربة سهلة من البداية، والتصاميم تبدو متقنة على الهاتف والكمبيوتر بدون أي مجهود إضافي.',
-                'rating': 5,
-                'initials': 'أم',
-                'image_url': None,
-            },
-        ]
-
-    # Featured community portfolios (same source as the live examples page)
-    showcases = Showcase.published().select_related(
-        'profile__user', 'profile__theme'
-    ).order_by('order', '-created_at')[:6]
-
-    context = {
-        'portfolios_count': portfolios_count,
-        'themes_count': themes_count,
-        'total_visits': total_visits,
-        'reviews': reviews,
-        'showcases': showcases,
-        'is_arabic_page': True,
-    }
-    context.update(_review_context(reviews))
-
-    # Hero live-theme showcase (shared with the English landing).
-    context.update(_showcase_context())
-    return render(request, 'core/arabic_landing.html', context)
-
+    return render(request, 'core/arabic_landing.html', {**_landing_context(), 'is_arabic_page': True})
 
 def _record_signup(request, user, account_type, method='email', lang=None):
     """Stamp the signup language on the UserAccount and record `signup_completed`."""

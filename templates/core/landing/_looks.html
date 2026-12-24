@@ -1,0 +1,27 @@
+{% load static %}{# Theme gallery: names on one side, the real theme on a computer and a phone on the other. Phones get a swipeable row of phone captures. #}
+<div class="lp-looks lp-reveal" data-looks>
+  <div>
+    <h2 class="lp-h2">{{ looks_title }}</h2>
+    <p class="lp-lead">{{ looks_lead }}</p>
+    <div class="lp-looks-list">
+      {% for theme in landing_themes %}
+      <a class="lp-look{% if forloop.first %} is-on{% endif %}" href="{% url 'theme_preview' theme.slug %}" target="_blank" rel="noopener"
+         data-look data-shot="{% static theme.shot %}" data-shot-phone="{% static theme.shot_phone %}">{{ theme.name }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% with first=landing_themes.0 %}
+  <div class="lp-looks-stage">
+    <a class="lp-looks-d" href="{% url 'theme_preview' first.slug %}" target="_blank" rel="noopener" data-look-link>
+      <img class="is-on" src="{% static first.shot %}" alt="{{ first.name }}" width="1280" height="800" loading="lazy" data-look-img>
+      <span class="lp-looks-open">{{ looks_open }} {% include "core/landing/_icon.html" with i="out" cls="w-4 h-4" %}</span>
+    </a>
+    <span class="lp-looks-m" aria-hidden="true"><img class="is-on" src="{% static first.shot_phone %}" alt="" width="540" height="1080" loading="lazy" data-look-img-phone></span>
+  </div>
+  {% endwith %}
+  <div class="lp-looks-row">
+    {% for theme in landing_themes %}
+    <a href="{% url 'theme_preview' theme.slug %}" target="_blank" rel="noopener"><img src="{% static theme.shot_phone %}" alt="" width="540" height="1080" loading="lazy"><b>{{ theme.name }}</b></a>
+    {% endfor %}
+  </div>
+</div>

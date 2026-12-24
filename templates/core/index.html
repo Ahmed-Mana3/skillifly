@@ -12,6 +12,22 @@
 {% block twitter_title %}Skillifly — Turn your edits into paid work{% endblock %}
 {% block twitter_description %}A cinematic portfolio for video editors: reels, long-form, client reviews and analytics in one link. Build it free.{% endblock %}
 
+{% block canonical %}<link rel="canonical" href="{{ MAIN_SITE_URL }}/" />
+  <link rel="alternate" hreflang="en" href="{{ MAIN_SITE_URL }}/" />
+  <link rel="alternate" hreflang="ar" href="{{ MAIN_SITE_URL }}/ar/" />
+  <link rel="alternate" hreflang="x-default" href="{{ MAIN_SITE_URL }}/" />{% endblock %}
+{% block og_url %}{{ MAIN_SITE_URL }}/{% endblock %}
+{% block og_image %}{{ MAIN_SITE_URL }}{% static 'img/landing/og-en.jpg' %}{% endblock %}
+{% block twitter_image %}{{ MAIN_SITE_URL }}{% static 'img/landing/og-en.jpg' %}{% endblock %}
+
+{# This page brings its own fonts, reset, nav and footer (landing/_styles.html), so none of the base ones load. #}
+{% block base_fonts %}{% endblock %}
+{% block tailwind %}{% endblock %}
+{% block ambient_orbs %}{% endblock %}
+{% block main_class %}lp-main{% endblock %}
+{% block navbar %}{% include "core/landing/_nav.html" %}{% endblock %}
+{% block footer %}{% include "core/landing/_footer.html" %}{% endblock %}
+
 {% block extra_head %}
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 <script type="application/ld+json">
@@ -75,7 +91,7 @@
 </script>
 <div class="lp">
 
-<!-- ═══ 1. HERO ═══════════════════════════════════════════ -->
+<!-- ═══ HERO ═════════════════════════════════════════════ -->
 <section class="lp-hero" data-hero>
   <div class="lp-wrap lp-hero-inner">
     <span class="lp-pill lp-reveal">
@@ -88,7 +104,7 @@
     </h1>
 
     <p class="lp-lead lp-reveal" data-delay="2">
-      The portfolio platform made for video editors.<span class="lp-m-hide"> Your reels, long-form work and client reviews — in one link that wins clients.</span>
+      The portfolio platform made for video editors.<span class="lp-m-hide"> Type your name and watch your portfolio appear.</span>
     </p>
 
     <div class="lp-reveal" data-delay="3" data-claim-wrap>
@@ -96,296 +112,134 @@
       <p class="lp-claim-note" data-claim-status aria-live="polite">Free to build · No credit card needed</p>
     </div>
 
-    <!-- Live portfolio stage -->
-    {{ theme_live_urls|json_script:"theme-live-urls" }}
-    <div class="lp-stage lp-reveal" data-delay="2" data-showcase>
-      <div class="showcase-frame">
-        <div class="showcase-bar" aria-hidden="true">
-          <span class="showcase-dot" style="background:#F87171"></span>
-          <span class="showcase-dot" style="background:#FBBF24"></span>
-          <span class="showcase-dot" style="background:#34D399"></span>
-          <span class="showcase-tab">
-            <span class="showcase-favicon"></span>
-            <span class="showcase-tab-title" data-showcase-tab-title>Skillifly</span>
-            <svg class="showcase-tab-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-          </span>
-          <span class="showcase-tab-new">+</span>
-        </div>
-        <div class="showcase-toolbar" aria-hidden="true">
-          <svg class="showcase-toolbar-btn showcase-nav-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-          <svg class="showcase-toolbar-btn showcase-nav-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-          <svg class="showcase-toolbar-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
-          <span class="showcase-url">
-            {% include "core/landing/_icon.html" with i="lock" cls="showcase-lock" %}
-            <span data-showcase-url>skillifly.cloud</span>
-          </span>
-        </div>
-        <div class="showcase-viewport" data-showcase-viewport>
-          <iframe id="hero-showcase-iframe" title="Live portfolio built with Skillifly" loading="lazy"
-                  tabindex="-1" data-src="{{ showcase_initial_src }}"
-                  data-zoom="{{ showcase_zoom }}" data-rotate="{% if showcase_auto_rotate %}1{% else %}0{% endif %}"></iframe>
-          <span class="showcase-hint" data-showcase-hint>Scroll inside to explore ↓</span>
-          <a class="showcase-open" data-showcase-open href="{{ showcase_initial_src }}" target="_blank" rel="noopener">
-            Open live portfolio {% include "core/landing/_icon.html" with i="out" %}
-          </a>
-        </div>
-      </div>
-      <div class="showcase-chips" role="tablist" aria-label="Theme previews">
-        {% for chip in showcase_chips %}
-        <button type="button" class="showcase-chip{% if chip.active %} is-active{% endif %}" role="tab"
-                aria-selected="{% if chip.active %}true{% else %}false{% endif %}"
-                data-theme-slug="{{ chip.slug }}" data-theme-label="{{ chip.label }}">{{ chip.label }}</button>
-        {% endfor %}
-      </div>
-    </div>
+    {% include "core/landing/_stage.html" %}
   </div>
 </section>
 
-<!-- ═══ 2. PROOF BAR ══════════════════════════════════════ -->
+<!-- ═══ PROOF BAR ════════════════════════════════════════ -->
 <section class="lp-proof" aria-label="Skillifly in numbers">
   <div class="lp-wrap lp-proof-grid">
     <div class="lp-proof-item"><div class="lp-proof-num" data-count="{{ portfolios_count }}">{{ portfolios_count }}</div><div class="lp-proof-label">Portfolios built</div></div>
-    <div class="lp-proof-item"><div class="lp-proof-num" data-count="{{ themes_count }}">{{ themes_count }}</div><div class="lp-proof-label">Cinematic themes</div></div>
-    <div class="lp-proof-item"><div class="lp-proof-num" data-count="{{ total_visits }}">{{ total_visits }}</div><div class="lp-proof-label">Portfolio visits</div></div>  </div>
-</section>
-
-<!-- ═══ 3. PROBLEM ════════════════════════════════════════ -->
-<section class="lp-section">
-  <div class="lp-wrap lp-problem-grid">
-    <div class="lp-problem-copy lp-reveal">
-      <span class="lp-eyebrow">The problem</span>
-      <h2 class="lp-h2">Clients don't open Drive folders.</h2>
-      <p class="lp-lead">You spend days perfecting every cut — then send it as a messy link. That's where good editors quietly lose great clients.</p>
-      <ul class="lp-pains">
-        <li><span class="lp-x">{% include "core/landing/_icon.html" with i="x" %}</span><span><b>A Google Drive folder</b><span class="lp-m-hide"> — no thumbnails, no story, and access requests nobody approves.</span></span></li>
-        <li><span class="lp-x">{% include "core/landing/_icon.html" with i="x" %}</span><span><b>A YouTube channel</b><span class="lp-m-hide"> — your best work buried between personal uploads and someone else's recommendations.</span></span></li>
-        <li><span class="lp-x">{% include "core/landing/_icon.html" with i="x" %}</span><span><b>A PDF CV</b><span class="lp-m-hide"> — it can't play a single frame of what you actually do.</span></span></li>
-      </ul>
-    </div>
-    <div class="lp-versus lp-reveal" data-delay="1" aria-hidden="true">
-      <div class="lp-vcard lp-vcard--before">
-        <div class="lp-vlabel">What clients get today</div>
-        <div class="lp-vurl">drive.google.com/drive/folders/1xA9fK2_final_FINAL_v3</div>
-        <div class="lp-files">
-          <span class="lp-file"><i></i>final_v2.mp4</span>
-          <span class="lp-file"><i></i>IMG_4432.MOV</span>
-          <span class="lp-file"><i></i>reel (1).mp4</span>
-          <span class="lp-file"><i></i>export_new.mov</span>
-          <span class="lp-file"><i></i>cv_2024.pdf</span>
-          <span class="lp-file"><i></i>untitled.mp4</span>
-        </div>
-      </div>
-      <span class="lp-vs-badge">VS</span>
-      <div class="lp-vcard lp-vcard--after">
-        <div class="lp-vlabel" style="color:var(--brand)">What they get with Skillifly</div>
-        <div class="lp-vurl">{% include "core/landing/_icon.html" with i="lock" cls="showcase-lock" %}skillifly.cloud/<b>yourname</b></div>
-        <div class="lp-mini-port">
-          <span class="lp-g3"></span><span class="lp-g1"></span><span class="lp-g2"></span><span class="lp-g4"></span><span class="lp-g6"></span>
-        </div>
-      </div>
-    </div>
+    <div class="lp-proof-item"><div class="lp-proof-num" data-count="{{ landing_themes|length }}">{{ landing_themes|length }}</div><div class="lp-proof-label">Cinematic themes</div></div>
+    <div class="lp-proof-item"><div class="lp-proof-num" data-count="{{ total_visits }}">{{ total_visits }}</div><div class="lp-proof-label">Portfolio visits</div></div>
   </div>
 </section>
 
-<!-- ═══ 4. HOW IT WORKS (timeline) ════════════════════════ -->
-<section class="lp-section lp-section--night" id="how-it-works">
+<!-- ═══ BEFORE / AFTER ═══════════════════════════════════ -->
+<section class="lp-section">
+  <div class="lp-wrap">
+    <div class="lp-cmp-head lp-reveal">
+      <h2 class="lp-h2">Clients don't open Drive folders.</h2>
+      <p class="lp-lead">You spend days on every cut, then send it as a messy link. Drag the line to see the same work both ways.</p>
+    </div>
+    {% include "core/landing/_compare.html" %}
+  </div>
+</section>
+
+<!-- ═══ HOW IT WORKS ═════════════════════════════════════ -->
+<section class="lp-section lp-section--night" id="how-it-works" data-editor>
   <div class="lp-wrap">
     <div class="lp-head lp-reveal">
-      <span class="lp-eyebrow">How it works</span>
-      <h2 class="lp-h2">From sign-up to live portfolio <span class="lp-accent">in one sitting.</span></h2>
-      <p class="lp-lead">A guided launch checklist walks you through the four things clients look for first. Hit 100 XP and you're ready to share.</p>
+      <h2 class="lp-h2">From sign-up to finished portfolio <span class="lp-accent">in one sitting.</span></h2>
+      <p class="lp-lead">A guided checklist takes you through the four things clients look for first.</p>
     </div>
-
-    <div class="lp-tl-shell lp-reveal" data-delay="1">
-      <div class="lp-tl-top">
-        <span class="lp-tl-tc"><small>●</small><span data-timecode>00:00:00:00</span></span>
-        <span class="lp-tl-meta">launch_checklist.prproj · <span data-xp>0</span>/100 XP</span>
-      </div>
-      <div class="lp-tl" data-timeline>
-        <div class="lp-tl-ruler" aria-hidden="true"></div>
-        <div class="lp-track">
-          <div class="lp-track-name">V1</div>
-          <div class="lp-track-lane">
-            <div class="lp-clip" data-clip data-xp="25" style="--c:#7C3AED"><b class="lp-clip-n">01</b><span class="lp-clip-t">About you</span><small>+25 XP</small></div>
-            <div class="lp-clip" data-clip data-xp="35" style="--c:#DB2777"><b class="lp-clip-n">02</b><span class="lp-clip-t">First video</span><small>+35 XP</small></div>
-            <div class="lp-clip" data-clip data-xp="15" style="--c:#D97706"><b class="lp-clip-n">03</b><span class="lp-clip-t">Theme</span><small>+15 XP</small></div>
-            <div class="lp-clip" data-clip data-xp="25" style="--c:#0891B2"><b class="lp-clip-n">04</b><span class="lp-clip-t">Skills</span><small>+25 XP</small></div>
-          </div>
-        </div>
-        <div class="lp-track lp-track--audio" aria-hidden="true">
-          <div class="lp-track-name">A1</div>
-          <div class="lp-track-lane" style="grid-template-columns:1fr"><div class="lp-wave"></div></div>
-        </div>
-        <div class="lp-playhead" data-playhead aria-hidden="true"></div>
-      </div>
-    </div>
-
-    <div class="lp-steps">
-      <div class="lp-step lp-reveal" data-step>
-        <span class="lp-step-n">01</span>
-        <h3>Tell clients who you are</h3>
-        <p>Your name, title and a short bio. Stuck on words? Draft one with AI in a click.</p>
-        <span class="lp-xp">+25 XP</span>
-      </div>
-      <div class="lp-step lp-reveal" data-delay="1" data-step>
-        <span class="lp-step-n">02</span>
-        <h3>Add your first video</h3>
-        <p>Paste a YouTube or Vimeo link, or upload the file straight from your computer.</p>
-        <span class="lp-xp">+35 XP</span>
-      </div>
-      <div class="lp-step lp-reveal" data-delay="2" data-step>
-        <span class="lp-step-n">03</span>
-        <h3>Pick your look</h3>
-        <p>Choose a theme and preview it on your own work before you commit.</p>
-        <span class="lp-xp">+15 XP</span>
-      </div>
-      <div class="lp-step lp-reveal" data-delay="3" data-step>
-        <span class="lp-step-n">04</span>
-        <h3>List your skills</h3>
-        <p>Premiere, After Effects, DaVinci, color, sound design — show what you do best.</p>
-        <span class="lp-xp">+25 XP</span>
-      </div>
-    </div>
-
+    {% include "core/landing/_suite.html" %}
     <div class="lp-tl-cta">
-      <a href="{% url 'signup' %}" class="lp-btn lp-btn--light">Start my checklist {% include "core/landing/_icon.html" with i="arrow" %}</a>
+      <a href="{{ signup_url }}" class="lp-btn lp-btn--light" data-signup>Start my portfolio {% include "core/landing/_icon.html" with i="arrow" %}</a>
       <p>Free to build. Publish whenever you're ready.</p>
     </div>
   </div>
 </section>
 
-<!-- ═══ 5. FEATURE SPOTLIGHTS ═════════════════════════════ -->
-<section class="lp-section" id="features">
+<!-- ═══ THEMES ═══════════════════════════════════════════ -->
+{% if landing_themes %}
+<section class="lp-section" id="themes">
   <div class="lp-wrap">
-    <div class="lp-head lp-reveal">
-      <span class="lp-eyebrow">Features</span>
+    {% with n=landing_themes|length|stringformat:"d" %}{% with looks_title=n|add:" themes built for video." looks_lead="Switch your whole look in one click. Your projects, text and skills move with you." looks_open="Open this theme live" %}{% include "core/landing/_looks.html" %}{% endwith %}{% endwith %}
+  </div>
+</section>
+{% endif %}
+
+<!-- ═══ FEATURES ═════════════════════════════════════════ -->
+<section class="lp-section lp-features" id="features">
+  <div class="lp-wrap">
+    <div class="lp-feat-head lp-reveal">
       <h2 class="lp-h2">Built around how editors <span class="lp-accent">actually work.</span></h2>
-      <p class="lp-lead">Not a generic website builder with a video block bolted on. Every part of Skillifly is designed to sell motion.</p>
+      <p class="lp-lead">Every part of Skillifly is there to sell motion, not to fill a template.</p>
+    </div>
+    <div class="lp-fgrid">
+      <article class="lp-f lp-f--full lp-reveal">
+        <div class="lp-f-copy">
+          <h3>Reels and long-form, each shown the way it was cut.</h3>
+          <p>Reels get a swipeable 9:16 page. Long-form projects get their own page and link. Group them into your own categories, so a wedding client never scrolls past your gaming edits.</p>
+          <a href="{% url 'examples' %}" class="lp-link">See it on real portfolios {% include "core/landing/_icon.html" with i="arrow" %}</a>
+        </div>
+        <div aria-hidden="true">
+          <div class="lp-cuts">
+            <div class="lp-cut lp-cut--long"><img src="{% static 'img/landing/still-8.webp' %}" alt="" width="800" height="450" loading="lazy"><span class="lp-play">{% include "core/landing/_icon.html" with i="play" %}</span><span class="lp-cut-cap"><b dir="auto">City film</b>04:12</span></div>
+            <div class="lp-cut lp-cut--reel"><img src="{% static 'img/landing/reel-3.webp' %}" alt="" width="400" height="711" loading="lazy"><span class="lp-play">{% include "core/landing/_icon.html" with i="play" %}</span><span class="lp-cut-cap"><b dir="auto">Travel reel</b>0:42</span></div>
+          </div>
+          <div class="lp-cats"><span class="on">Ads</span><span>Music videos</span><span>Weddings</span><span>Docs</span></div>
+        </div>
+      </article>
+
+      <article class="lp-f lp-f--a lp-reveal">
+        <div class="lp-f-copy">
+          <h3>Know which video got their attention. <span class="lp-tag">Pro</span></h3>
+          <p>See who visited, how they found you, which videos they opened and who tapped to contact you. Follow up while they are still interested.</p>
+        </div>
+        <div class="lp-ins" aria-hidden="true">
+          <div class="lp-ins-kpis">
+            <div><small>Visits</small><b>312</b></div>
+            <div><small>Opened a video</small><b>187</b></div>
+            <div><small>Clicked to contact you</small><b>24</b></div>
+          </div>
+          <svg viewBox="0 0 600 110" preserveAspectRatio="none">
+            <path d="M0 84L60 74L120 80L180 58L240 64L300 46L360 52L420 30L480 38L540 18L600 10V110H0Z" fill="#7C3AED" opacity=".09"/>
+            <path class="lp-ins-line" pathLength="1" d="M0 84L60 74L120 80L180 58L240 64L300 46L360 52L420 30L480 38L540 18L600 10"/>
+          </svg>
+          <div class="lp-ins-src"><span>Instagram <b>46%</b></span><span>WhatsApp <b>27%</b></span><span>LinkedIn <b>15%</b></span></div>
+        </div>
+      </article>
+
+      <article class="lp-f lp-f--b lp-reveal" data-delay="1">
+        <div class="lp-f-copy">
+          <h3>Let happy clients win the next one for you.</h3>
+          <p>Send your review link after a delivery. The review comes from a real client account and lands on your portfolio.</p>
+        </div>
+        <div class="lp-rev" aria-hidden="true">
+          <div class="lp-rev-card">
+            <span class="lp-verified">{% include "core/landing/_icon.html" with i="check" %}Client account</span>
+            <p>“Fast, sharp, and nailed our tone on the first cut.”</p>
+            <small>Example review</small>
+          </div>
+          <div class="lp-linkbox"><code>skillifly.cloud/review/<span data-you-handle style="all:unset">yourname</span></code><span>Copy link</span></div>
+        </div>
+      </article>
     </div>
 
-    <!-- Spotlight: showcase -->
-    <div class="lp-spot">
-      <div class="lp-spot-copy lp-reveal">
-        <span class="lp-eyebrow">Showcase</span>
-        <h2 class="lp-h2">Reels and long-form, each shown the way it was cut.</h2>
-        <p class="lp-lead">Vertical reels get a swipeable 9:16 page. Long-form projects get their own page and link. Group it all into categories so a wedding client never scrolls past your gaming edits.</p>
-        <ul class="lp-bullets">
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>Dedicated Reels and Long-video pages</b>, plus a shareable page for every project</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>Your own categories</b> — Ads, Music videos, Weddings, whatever you cut</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>Links or direct uploads</b> — YouTube, Vimeo, or your own files</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>Drag to reorder</b> so your strongest cut always plays first</span></li>
-        </ul>
-        <a href="{% url 'examples' %}" class="lp-link">See it on real portfolios {% include "core/landing/_icon.html" with i="arrow" %}</a>
-      </div>
-      <div class="lp-visual lp-reveal" data-delay="1" aria-hidden="true">
-        <div class="lp-v-reels">
-          <div class="lp-longcard">
-            <div class="lp-thumb lp-g5"><span class="lp-play">{% include "core/landing/_icon.html" with i="play" %}</span><span class="lp-dur">04:12</span></div>
-            <h4>Brand film — “Night Run”</h4>
-            <p>Long-form · Color &amp; sound design</p>
-            <div class="lp-cats"><span class="on">Ads</span><span>Music videos</span><span>Weddings</span><span>Docs</span></div>
-          </div>
-          <div class="lp-phone">
-            <div class="lp-thumb lp-thumb--reel lp-g3">
-              <span class="lp-play">{% include "core/landing/_icon.html" with i="play" %}</span>
-              <div class="lp-reel-ui"><b>@yourname</b>Gym promo · 0:42</div>
-            </div>
-          </div>
-        </div>
-        <div class="lp-uploadbar">
-          <span class="lp-uploadbar-ic">{% include "core/landing/_icon.html" with i="upload" %}</span>
-          <div class="lp-uploadbar-body"><b>wedding_highlights_4k.mp4</b><div class="lp-progress"><i></i></div></div>
-          <span class="lp-uploadbar-pct">72%</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Spotlight: analytics -->
-    <div class="lp-spot lp-spot--flip">
-      <div class="lp-spot-copy lp-reveal">
-        <span class="lp-eyebrow">Analytics <span class="lp-tag lp-tag--pro">Pro</span></span>
-        <h2 class="lp-h2">Know who watched — and what made them stay.</h2>
-        <p class="lp-lead">See your visitors, where they're from, how they found you and which videos they clicked. Follow up while a client is clearly interested, and lead with what's working.</p>
-        <ul class="lp-bullets">
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>Visitors and time on page</b> across the last 30 days</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>Countries, cities and referrers</b> — Instagram, LinkedIn, WhatsApp and more</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>Clicks per video</b>, so you know which edit is doing the selling</span></li>
-        </ul>
-      </div>
-      <div class="lp-visual lp-reveal" data-delay="1" aria-hidden="true">
-        <div class="lp-dash">
-          <div class="lp-dash-head"><b>Portfolio analytics</b><span>Last 30 days</span></div>
-          <div class="lp-kpis">
-            <div class="lp-kpi"><small>Visitors</small><b>1,284</b><em>▲ 38%</em></div>
-            <div class="lp-kpi"><small>Avg. time</small><b>2:47</b><em>▲ 12%</em></div>
-            <div class="lp-kpi"><small>Video clicks</small><b>562</b><em>▲ 21%</em></div>
-          </div>
-          <div class="lp-bars">
-            <i style="height:30%"></i><i style="height:42%"></i><i style="height:36%"></i><i style="height:55%"></i><i style="height:48%"></i><i style="height:62%"></i><i style="height:58%"></i><i style="height:70%"></i><i style="height:66%"></i><i style="height:82%"></i><i style="height:76%"></i><i style="height:94%"></i>
-          </div>
-          <div class="lp-dash-rows">
-            <div class="lp-dash-row"><span>Instagram</span><span>46%</span><span class="lp-meter"><i style="width:46%"></i></span></div>
-            <div class="lp-dash-row"><span>WhatsApp</span><span>27%</span><span class="lp-meter"><i style="width:27%"></i></span></div>
-            <div class="lp-dash-row"><span>LinkedIn</span><span>15%</span><span class="lp-meter"><i style="width:15%"></i></span></div>
-          </div>
-        </div>
-        <div class="lp-float lp-dash-float">
-          <span class="lp-float-icon" style="background:#F5F3FF;color:#7C3AED">{% include "core/landing/_icon.html" with i="eye" %}</span>
-          <div><strong>Someone from Dubai</strong><small>watched “Night Run” twice</small></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Spotlight: reviews + hiring -->
-    <div class="lp-spot">
-      <div class="lp-spot-copy lp-reveal">
-        <span class="lp-eyebrow">Win clients</span>
-        <h2 class="lp-h2">Let happy clients close the next one for you.</h2>
-        <p class="lp-lead">Send your review link after every delivery. Clients rate you and leave a review from their own client account, and it lands on your portfolio as proof that you deliver.</p>
-        <ul class="lp-bullets">
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>One personal review link</b>, ready to drop into WhatsApp or email</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>Reviews from real client accounts</b>, so they carry real weight</span></li>
-          <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>Get discovered</b> in the Skillifly directory where clients browse editors by their work</span></li>
-        </ul>
-        <a href="{% url 'hire_editors' %}" class="lp-link">See the hiring directory {% include "core/landing/_icon.html" with i="arrow" %}</a>
-      </div>
-      <div class="lp-visual lp-reveal" data-delay="1" aria-hidden="true">
-        <div class="lp-review-card">
-          <div class="lp-review-top">
-            <span class="lp-ava" style="background:#DB2777">SM</span>
-            <div><b>Sara M.</b><small>Marketing lead · Fitness brand</small></div>
-            <span class="lp-verified">{% include "core/landing/_icon.html" with i="check" %}Client</span>
-          </div>
-          <div style="margin-top:10px">{% include "core/landing/_icon.html" with i="stars" %}</div>
-          <p>“Fast, sharp, and nailed our tone on the first cut. Our reel numbers doubled. Already booked the next campaign.”</p>
-        </div>
-        <div class="lp-linkbox">
-          <code>skillifly.cloud/review/yourname</code>
-          <span>Copy link</span>
-        </div>
-        <div class="lp-hirecard">
-          <span class="lp-ava" style="background:#0891B2">{% include "core/landing/_icon.html" with i="search" cls="w-4 h-4" %}</span>
-          <div><b>A client is browsing editors</b><small>Filtered by: Ads · 4.9★ and up</small></div>
-          <span class="lp-btn lp-btn--primary">Hire</span>
-        </div>
-      </div>
-    </div>
+    <ul class="lp-more">
+      <li class="lp-reveal"><h3>Your own domain <span class="lp-tag">Pro</span></h3><p>Connect <bdi dir="ltr"><span data-you-domain>yourname</span>.com</bdi> with SSL included.</p></li>
+      <li class="lp-reveal" data-delay="1"><h3>Found on Google <span class="lp-tag">Pro</span></h3><p>Set your page title and description for search.</p></li>
+      <li class="lp-reveal" data-delay="2"><h3>Make it yours</h3><p>Rename sections, reorder your work and set your own background color.</p></li>
+      <li class="lp-reveal" data-delay="3"><h3>English and العربية</h3><p>Use Skillifly fully in either language, right-to-left included.</p></li>
+    </ul>
   </div>
 </section>
 
-<!-- ═══ 6. SKILLIFLY AI ═══════════════════════════════════ -->
+<!-- ═══ SKILLIFLY AI ═══════════════════════════════════ -->
 <section class="lp-section lp-section--night lp-ai" id="ai">
   <div class="lp-wrap lp-ai-grid">
     <div class="lp-reveal">
       <span class="lp-eyebrow">{% include "core/landing/_icon.html" with i="sparkle" cls="w-4 h-4" %} Skillifly AI</span>
       <h2 class="lp-h2">Edit your portfolio <span class="lp-accent">by just asking.</span></h2>
-      <p class="lp-lead">Tell Skillifly AI what you want in plain English or Arabic. It rewrites your bio, reorders your projects and updates sections for you — and every change comes with one-click undo.</p>
+      <p class="lp-lead">Tell Skillifly AI what you want in plain English or Arabic. It rewrites your bio, reorders your projects and updates sections for you, and every change comes with one-click undo.</p>
       <ul class="lp-bullets">
-        <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>Grounded in your real work</b> — copy written from your projects, not generic filler</span></li>
+        <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>Grounded in your real work</b>: copy written from your projects, not generic filler</span></li>
         <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>Makes the change for you</b>, with a snapshot you can undo anytime</span></li>
         <li><span class="lp-tick">{% include "core/landing/_icon.html" with i="check" %}</span><span><b>AI bio draft for everyone</b>; the full assistant comes with Pro</span></li>
       </ul>
-      <a href="{% url 'signup' %}" class="lp-btn lp-btn--light">Try it on your portfolio {% include "core/landing/_icon.html" with i="arrow" %}</a>
+      <a href="{% url 'signup' %}" data-signup class="lp-btn lp-btn--light">Try it on your portfolio {% include "core/landing/_icon.html" with i="arrow" %}</a>
     </div>
     <div class="lp-chat lp-reveal" data-delay="1" data-chat aria-hidden="true">
       <div class="lp-chat-head">
@@ -395,7 +249,7 @@
       <div class="lp-chat-body">
         <div class="lp-msg lp-msg--me" data-chat-step>Rewrite my bio to sound more premium. Mention I cut ads for fitness brands.</div>
         <div class="lp-msg lp-msg--ai" data-chat-step data-chat-ai>
-          Done. Your new bio: “Video editor crafting high-energy ads for fitness and lifestyle brands — fast turnarounds, sharp pacing, sound that hits.”
+          Done. Your new bio: “Video editor crafting high-energy ads for fitness and lifestyle brands. Fast turnarounds, sharp pacing, sound that hits.”
           <div class="lp-msg-action">{% include "core/landing/_icon.html" with i="check" %}Bio updated<u>Undo</u></div>
         </div>
         <div class="lp-msg lp-msg--me" data-chat-step>Move “Night Run” to the top of my projects.</div>
@@ -410,96 +264,29 @@
   </div>
 </section>
 
-<!-- ═══ 7. MADE WITH SKILLIFLY ════════════════════════════ -->
+<!-- ═══ MADE WITH SKILLIFLY ══════════════════════════════ -->
 {% if showcases %}
 <section class="lp-section">
   <div class="lp-wrap">
-    <div class="lp-head lp-reveal">
-      <span class="lp-eyebrow">Made with Skillifly</span>
-      <h2 class="lp-h2">Real editors. Real portfolios. <span class="lp-accent">Live right now.</span></h2>
-      <p class="lp-lead">Open one and picture your work in it.</p>
+    <div class="lp-cast-head lp-reveal">
+      <h2 class="lp-h2">Real editors, live right now.</h2>
+      <a href="{% url 'examples' %}" class="lp-btn lp-btn--ghost">Explore all portfolios {% include "core/landing/_icon.html" with i="arrow" %}</a>
     </div>
-    <div class="lp-cases">
-      {% for showcase in showcases %}
-      <a href="{% url 'preview' showcase.profile.user.username %}" target="_blank" rel="noopener" class="lp-case lp-reveal">
-        <div class="lp-case-img">
-          {% if showcase.preview_image %}
-            <img src="{% url 'image_thumb' showcase.preview_image.name 800 %}" alt="{{ showcase.profile.user.username }}'s portfolio" loading="lazy">
-          {% elif showcase.profile.picture %}
-            <img src="{% url 'image_thumb' showcase.profile.picture.name 800 %}" alt="{{ showcase.profile.user.username }}'s portfolio" loading="lazy">
-          {% else %}
-            <div class="lp-case-initial lp-g{% cycle '3' '1' '2' '6' '4' '5' %}">{{ showcase.profile.user.username|first|upper }}</div>
-          {% endif %}
-          <span class="lp-live"><span class="lp-rec"></span>LIVE</span>
-        </div>
-        <div class="lp-case-body">
-          <div class="lp-case-row">
-            <h3>{% if showcase.title %}{{ showcase.title }}{% else %}{{ showcase.profile.user.username|title }}{% endif %}</h3>
-            {% if showcase.profile.theme %}<span class="lp-case-theme">{{ showcase.profile.theme.name }}</span>{% endif %}
-          </div>
-          <p>{{ showcase.description|default:showcase.profile.bio|default:"A professional portfolio built with Skillifly." }}</p>
-        </div>
-      </a>
-      {% endfor %}
-    </div>
-    <div class="lp-center">
-      <a href="{% url 'examples' %}" class="lp-btn lp-btn--ghost">Explore all live portfolios {% include "core/landing/_icon.html" with i="arrow" %}</a>
-    </div>
+    {% include "core/landing/_cast.html" %}
   </div>
 </section>
 {% endif %}
 
-<!-- ═══ 8. TESTIMONIALS ═══════════════════════════════════ -->
-{% include "core/landing/_reviews.html" with t_eyebrow="Loved by creatives" t_title="Don't take our word for it." t_rating_pre="Average rating from" t_rating_post="reviews" t_verified="Verified user" t_strip="More reviews from editors" %}
+<!-- ═══ TESTIMONIALS ═══════════════════════════════════ -->
+{% include "core/landing/_reviews.html" with t_title="Don't take our word for it." t_rating_pre="Average rating from" t_rating_post="reviews" t_verified="Verified user" t_strip="More reviews from editors" %}
 
-<!-- ═══ 9. EVERYTHING ELSE (bento) ═════════════════════════ -->
-<section class="lp-section">
-  <div class="lp-wrap">
-    <div class="lp-head lp-reveal">
-      <span class="lp-eyebrow">And everything else</span>
-      <h2 class="lp-h2">Every detail a pro portfolio needs.</h2>
-    </div>
-    <div class="lp-bento">
-      <div class="lp-tile lp-tile--wide lp-tile--dark lp-reveal">
-        <span class="lp-tile-ic">{% include "core/landing/_icon.html" with i="palette" %}</span>
-        <h3>{{ themes_count }} cinematic themes</h3>
-        <p>Switch your whole look in one click — nothing to rebuild. Every theme is made to look right on the phone your client opens it on.</p>
-        <div class="lp-tile-chips">{% for chip in showcase_chips %}<span>{{ chip.label }}</span>{% endfor %}<span>+ more</span></div>
-      </div>
-      <div class="lp-tile lp-tile--wide lp-reveal" data-delay="1">
-        <span class="lp-tag lp-tag--pro">Pro</span>
-        <span class="lp-tile-ic">{% include "core/landing/_icon.html" with i="globe" %}</span>
-        <h3>Your own domain</h3>
-        <p>Connect yourname.com with SSL included. Clients see your brand front and center.</p>
-        <div class="lp-domain">{% include "core/landing/_icon.html" with i="lock" %}https://yourname.com</div>
-      </div>
-      <div class="lp-tile lp-reveal">
-        <span class="lp-tile-ic">{% include "core/landing/_icon.html" with i="sliders" %}</span>
-        <h3>Make it yours</h3>
-        <p>Rename sections, reorder projects and experience, and set your own background color.</p>
-      </div>
-      <div class="lp-tile lp-reveal" data-delay="1">
-        <span class="lp-tag lp-tag--pro">Pro</span>
-        <span class="lp-tile-ic">{% include "core/landing/_icon.html" with i="search" %}</span>
-        <h3>Found on Google</h3>
-        <p>Set your own page title and description so the right clients find you in search.</p>
-      </div>
-      <div class="lp-tile lp-tile--dark lp-reveal" data-delay="2">
-        <span class="lp-tile-ic">{% include "core/landing/_icon.html" with i="language" %}</span>
-        <h3>English &amp; العربية</h3>
-        <p>Use Skillifly fully in Arabic or English, with right-to-left layouts built in.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ 10. VISION ════════════════════════════════════════ -->
+<!-- ═══ VISION ════════════════════════════════════════ -->
 <section class="lp-section lp-section--night lp-vision">
   <div class="lp-wrap">
     <span class="lp-eyebrow lp-reveal">Our vision</span>
     <p class="lp-vision-quote lp-reveal" data-delay="1">
       Talent is everywhere. <span class="lp-dim">Visibility isn't.</span>
-      We're building the place where every editor — <em>from Cairo to anywhere</em> — is judged by the only thing that matters: the work.
+      We're building the place where every editor, <em>from Cairo to anywhere</em>, is judged by the only thing that matters: the work.
     </p>
     <div class="lp-vision-sides lp-reveal">
       <span class="lp-eyebrow">One platform, three sides</span>
@@ -509,8 +296,8 @@
       <div class="lp-eco-card lp-eco-card--main lp-reveal">
         <span class="lp-eco-who">For editors</span>
         <h3>Build a portfolio that books work</h3>
-        <p>A cinematic home for your reels, long-form projects, reviews and analytics — on one link you'll be proud to send.</p>
-        <a href="{% url 'signup' %}" class="lp-link">Start free {% include "core/landing/_icon.html" with i="arrow" %}</a>
+        <p>A cinematic home for your reels, long-form projects, reviews and analytics, on one link you'll be proud to send.</p>
+        <a href="{% url 'signup' %}" data-signup class="lp-link">Start free {% include "core/landing/_icon.html" with i="arrow" %}</a>
       </div>
       <div class="lp-eco-card lp-reveal" data-delay="1">
         <span class="lp-eco-who">For clients</span>
@@ -528,11 +315,10 @@
   </div>
 </section>
 
-<!-- ═══ 11. PRICING ═══════════════════════════════════════ -->
+<!-- ═══ PRICING ═══════════════════════════════════════ -->
 <section class="lp-section lp-section--tint" id="pricing">
   <div class="lp-wrap">
     <div class="lp-head lp-reveal">
-      <span class="lp-eyebrow">Pricing</span>
       <h2 class="lp-h2">Start free. <span class="lp-accent">Go live when you're ready.</span></h2>
       <p class="lp-lead">Build your entire portfolio for free. Upgrade when you want the world to see it.</p>
     </div>
@@ -565,8 +351,8 @@
           <li class="off">{% include "core/landing/_icon.html" with i="x" %}<span>Analytics, custom domain &amp; SEO</span></li>
           <li class="off">{% include "core/landing/_icon.html" with i="x" %}<span>Skillifly AI assistant</span></li>
         </ul>
-        <a href="{% url 'signup' %}" id="pricing-cta-free" class="lp-btn lp-btn--ghost lp-btn--block">Start building free</a>
-        <p class="lp-plan-foot">Upgrade any time — nothing to rebuild.</p>
+        <a href="{% url 'signup' %}" data-signup id="pricing-cta-free" class="lp-btn lp-btn--ghost lp-btn--block">Start building free</a>
+        <p class="lp-plan-foot">Upgrade any time. Nothing to rebuild.</p>
       </div>
 
       <div class="lp-plan lp-plan--pro lp-reveal" data-delay="1" id="pricing-pro">
@@ -603,11 +389,10 @@
   </div>
 </section>
 
-<!-- ═══ 12. FAQ ═══════════════════════════════════════════ -->
+<!-- ═══ FAQ ═══════════════════════════════════════════ -->
 <section class="lp-section">
   <div class="lp-wrap lp-faq-grid">
     <div class="lp-faq-side lp-reveal">
-      <span class="lp-eyebrow">FAQ</span>
       <h2 class="lp-h2">Questions, answered.</h2>
       <p class="lp-lead">Everything you need to know before you claim your link.</p>
       <div class="lp-faq-help">
@@ -635,7 +420,7 @@
       </details>
       <details>
         <summary>Does it work in Arabic?<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>
-        <div>Yes. Skillifly is fully bilingual — you can use the whole platform in Arabic or English, with right-to-left layouts built in.</div>
+        <div>Yes. Skillifly is fully bilingual: you can use the whole platform in Arabic or English, with right-to-left layouts built in.</div>
       </details>
       <details>
         <summary>How do I pay?<i>{% include "core/landing/_icon.html" with i="plus" %}</i></summary>
@@ -653,13 +438,13 @@
   </div>
 </section>
 
-<!-- ═══ 13. FINAL CTA ═════════════════════════════════════ -->
+<!-- ═══ FINAL CTA ═════════════════════════════════════ -->
 <section class="lp-final" data-final-cta>
   <div class="lp-wrap">
     <div class="lp-final-card lp-reveal">
       <span class="lp-eyebrow" style="color:#B79CFF">Your next client is one link away</span>
       <h2 class="lp-h2">Your best work deserves <span class="lp-underline">to be seen.{% include "core/landing/_underline.html" %}</span></h2>
-      <p class="lp-lead">Claim your link now. It's free — and the good names go fast.</p>
+      <p class="lp-lead">Claim your link now. It's free, and the good names go fast.</p>
       <div data-claim-wrap>
         {% include "core/landing/_claim.html" with action=signup_url label="Claim my link" aria="Choose your portfolio link" %}
         <p class="lp-claim-note" data-claim-status aria-live="polite">Free to build · No credit card · English &amp; العربية</p>
@@ -670,8 +455,8 @@
 
 <!-- Sticky mobile CTA -->
 <div class="lp-sticky" data-sticky-cta>
-  <div><b>Build your portfolio</b><small>Free · no credit card</small></div>
-  <a href="{% url 'signup' %}" class="lp-btn lp-btn--primary">Start free</a>
+  <div><b data-sticky-title>Build your portfolio</b><small>Free · no credit card</small></div>
+  <a href="{% url 'signup' %}" data-signup class="lp-btn lp-btn--primary">Start free</a>
 </div>
 
 </div>

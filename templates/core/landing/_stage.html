@@ -1,0 +1,58 @@
+{% load static %}{% comment %}Hero stage (EN + AR). Two layers in one browser window:
+   1. real community portfolios (the live showcase set on the manage page), and
+   2. "yours": a real theme that prints the name typed in the claim box (_scripts.html rewrites the demo name).
+   Phones skip layer 1 and start on a still of the phone layout; the theme loads once they type or pick a look.{% endcomment %}
+{{ theme_live_urls|json_script:"theme-live-urls" }}
+<div class="lp-stage lp-reveal" data-delay="2" data-showcase>
+  <div class="showcase-frame">
+    <div class="showcase-bar" aria-hidden="true">
+      <span class="showcase-dot" style="background:#F87171"></span>
+      <span class="showcase-dot" style="background:#FBBF24"></span>
+      <span class="showcase-dot" style="background:#34D399"></span>
+      <span class="showcase-tab">
+        <span class="showcase-favicon"></span>
+        <span class="showcase-tab-title" data-showcase-tab-title>Skillifly</span>
+        <svg class="showcase-tab-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </span>
+      <span class="showcase-tab-new">+</span>
+    </div>
+    <div class="showcase-toolbar" aria-hidden="true">
+      <svg class="showcase-toolbar-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      <svg class="showcase-toolbar-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      <svg class="showcase-toolbar-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+      <span class="showcase-url">
+        {% include "core/landing/_icon.html" with i="lock" cls="showcase-lock" %}
+        <span data-showcase-url>skillifly.cloud/yourname</span>
+      </span>
+    </div>
+    <div class="showcase-viewport" data-showcase-viewport>
+      <iframe id="hero-showcase-iframe" title="{% if is_arabic_page %}معرض أعمال حقيقي مبني باستخدام Skillifly{% else %}Live portfolio built with Skillifly{% endif %}" loading="lazy"
+              tabindex="-1" data-src="{{ showcase_initial_src }}"
+              data-zoom="{{ showcase_zoom }}" data-rotate="{% if showcase_auto_rotate %}1{% else %}0{% endif %}"></iframe>
+      {% if name_themes %}
+      <noscript><img src="{% static name_themes.0.shot %}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0"></noscript>
+      <img class="lp-you-poster" src="{% static name_themes.0.shot_phone %}" width="540" height="1080" alt="" loading="lazy">
+      <iframe class="lp-you-frame" data-you-frame tabindex="-1" title="{% if is_arabic_page %}معاينة معرضك باسمك{% else %}Preview of your portfolio with your name{% endif %}"></iframe>
+      {% endif %}
+      <span class="showcase-hint" data-showcase-hint>{% if is_arabic_page %}مرّر داخل المعاينة للاستكشاف ↓{% else %}Scroll inside to explore ↓{% endif %}</span>
+      <a class="showcase-open" data-showcase-open href="{{ showcase_initial_src }}" target="_blank" rel="noopener">
+        {% if is_arabic_page %}افتح المعرض المباشر{% else %}Open live portfolio{% endif %} {% include "core/landing/_icon.html" with i="out" %}
+      </a>
+      <a class="showcase-open showcase-you" data-signup href="{% if is_arabic_page %}{% url 'arabic_signup' %}{% else %}{% url 'signup' %}{% endif %}">
+        {% if is_arabic_page %}اجعله معرضي{% else %}Make it mine{% endif %} {% include "core/landing/_icon.html" with i="arrow" %}
+      </a>
+    </div>
+  </div>
+  <div class="showcase-chips showcase-chips--live" role="group" aria-label="{% if is_arabic_page %}معارض مباشرة{% else %}Live portfolios{% endif %}">
+    {% for chip in showcase_chips %}
+    <button type="button" class="showcase-chip{% if chip.active %} is-active{% endif %}" aria-pressed="{% if chip.active %}true{% else %}false{% endif %}"
+            data-theme-slug="{{ chip.slug }}" data-theme-label="{{ chip.label }}">{{ chip.label }}</button>
+    {% endfor %}
+  </div>
+  <div class="showcase-chips showcase-chips--you" role="group" aria-label="{% if is_arabic_page %}جرّب تصميمًا آخر{% else %}Try another look{% endif %}">
+    {% for theme in name_themes %}
+    <button type="button" class="showcase-chip{% if forloop.first %} is-active{% endif %}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"
+            data-you-theme="{{ theme.slug }}">{{ theme.name }}</button>
+    {% endfor %}
+  </div>
+</div>
