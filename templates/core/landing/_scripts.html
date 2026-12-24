@@ -348,7 +348,7 @@
     var frame = stage.querySelector('[data-you-frame]');
     var looks = Array.prototype.slice.call(stage.querySelectorAll('[data-you-theme]'));
     if (!frame || !looks.length) return;
-    var DEMO = /alex|mercer/i, slots = [], words = [], loaded = '', poll = null;
+    var DEMO = /alex|mercer/i, slots = [], words = [], loaded = '', poll = null, watcher = null;
 
     // Lay the theme out at a real screen width, then scale it to the window.
     function fit() {
@@ -370,7 +370,7 @@
       words = words.filter(function (w) { return w.el.isConnected && w.el.ownerDocument === doc; });
       Array.prototype.forEach.call(doc.querySelectorAll('h1 *'), function (el) {
         var v = el.textContent.trim();
-        if (/^(alex|mercer)$/i.test(v) && el.children.length === v.length) words.push({ el: el, was: v, html: el.innerHTML });
+        if (/^(alex|mercer)$/i.test(v) && el.children.length === v.length && !words.some(function (w) { return w.el === el; })) words.push({ el: el, was: v, html: el.innerHTML });
       });
       var walk = doc.createTreeWalker(doc.body, 4 /* text nodes */), n;
       while ((n = walk.nextNode())) {
@@ -402,7 +402,7 @@
         if (!s.name) { x.n.nodeValue = x.was; return; }
         if (x.initials) { x.n.nodeValue = (first.charAt(0) + (x.was.trim().length > 1 ? (rest || first.slice(1)).charAt(0) : '')).toUpperCase(); return; }
         x.n.nodeValue = x.was
-          .replace(/alex@/g, s.handle + '@')
+          .replace(/alex(?=@|\s*$)/g, s.handle)
           .replace(/ALEX MERCER/g, s.name.toUpperCase()).replace(/Alex Mercer/g, s.name)
           .replace(/ALEX/g, first.toUpperCase()).replace(/Alex/g, first)
           .replace(/MERCER/g, rest.toUpperCase()).replace(/Mercer/g, rest);
@@ -414,7 +414,27 @@
       if (!doc || !doc.body) return;
       collect(doc);
       rename();
+      watch(doc);
       frame.classList.add('is-ready');
+    }
+    // Themes may write the demo name back later (Minimal Gallery re-fits the email once its fonts
+    // arrive), so rename it whenever it turns up again. Our own edits are never watched.
+    function watch(doc) {
+      if (watcher) watcher.disconnect();
+      if (!window.MutationObserver) return;
+      watcher = new MutationObserver(function (changes) {
+        var known = slots.map(function (x) { return x.n; });
+        var back = changes.some(function (c) {
+          return Array.prototype.some.call(c.type === 'childList' ? c.addedNodes : [c.target], function (n) {
+            return n.isConnected && DEMO.test(n.textContent) && known.indexOf(n) < 0 && !words.some(function (w) { return w.el.contains(n); });
+          });
+        });
+        if (!back) return;
+        watcher.disconnect();
+        collect(doc); rename();
+        watcher.observe(doc.body, { childList: true, characterData: true, subtree: true });
+      });
+      watcher.observe(doc.body, { childList: true, characterData: true, subtree: true });
     }
     function load(slug) {
       if (slug === loaded) return;
